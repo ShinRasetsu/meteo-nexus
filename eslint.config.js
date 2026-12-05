@@ -20,7 +20,12 @@ export default [
     },
   },
   {
-    ignores: ["node_modules/**", ".git/**", ".opencode/**", "index.html", "deploy.bat", "manifest.json", "tests/_module_extract.mjs"],
+    // src/app/*.js are FRAGMENTS of the one inline module, not standalone
+    // programs: they intentionally reference bindings declared in sibling
+    // fragments and are only valid after build-app.mjs concatenates them.
+    // Linting them individually would produce thousands of false no-undefs.
+    // The assembled index.html is scanner-verified after every build.
+    ignores: ["node_modules/**", ".git/**", ".opencode/**", "index.html", "deploy.bat", "manifest.json", "tests/_module_extract.mjs", "src/app/**"],
   },
   {
     // Standalone browser-worker files run in a Web Worker / ServiceWorker scope.
@@ -38,7 +43,7 @@ export default [
   },
   {
     // Node-side test/aux/config scripts (including audit helpers in .mjs form).
-    files: ["tests/**/*.js", "tests/**/*.mjs", "eslint.config.js"],
+    files: ["tests/**/*.js", "tests/**/*.mjs", "scripts/**/*.mjs", "eslint.config.js"],
     languageOptions: {
       globals: {
         ...globals.node,

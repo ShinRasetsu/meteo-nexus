@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "token": "/*__APP_MODULE__*/",
+  "expectedModuleBytes": 765589,
+  "parts": [
+    {
+      "file": "00-prologue.js",
+      "banner": "prologue"
+    },
+    {
+      "file": "01-shell-tripwire.js",
+      "banner": "// --- SHELL INTEGRITY TRIPWIRE ---"
+    },
+    {
+      "file": "02-fetch-wrapper.js",
+      "banner": "// --- FETCH WRAPPER ---"
+    },
+    {
+      "file": "03-sibling-apis.js",
+      "banner": "// --- SIBLING APIs (Open-Meteo family: air-quality, marine, geocoding,"
+    },
+    {
+      "file": "04-radar-ground-truth.js",
+      "banner": "// --- LAYER 2: RADAR GROUND TRUTH (RainViewer, 1.11.0) ---"
+    },
+    {
+      "file": "05-route-node-radar.js",
+      "banner": "// --- PER-ROUTE-NODE RADAR (1.13.0) — \"WET NOW per node\" ---"
+    },
+    {
+      "file": "06-metar.js",
+      "banner": "// --- METAR GROUND TRUTH (1.13.0) — the human/instrument observation ---"
+    },
+    {
+      "file": "07-radar-overlay.js",
+      "banner": "// --- RADAR MAP OVERLAY (1.12.0) — \"see the rain on the actual map\" ---"
+    },
+    {
+      "file": "08-regexp.js",
+      "banner": "// --- REGEXP INSTANCES ---"
+    },
+    {
+      "file": "09-cloud-init.js",
+      "banner": "// --- CLOUD INIT ---"
+    },
+    {
+      "file": "10-ensemble-engine.js",
+      "banner": "// --- WEATHER ENSEMBLE ENGINE ---"
+    },
+    {
+      "file": "11-ensemble-weights.js",
+      "banner": "// --- REGION-AWARE ENSEMBLE WEIGHTS ---"
+    },
+    {
+      "file": "12-config.js",
+      "banner": "// --- CONFIG ---"
+    },
+    {
+      "file": "13-worker-bridge.js",
+      "banner": "// --- COMPUTE WORKER BRIDGE ---"
+    },
+    {
+      "file": "14-wmo-tables.js",
+      "banner": "// --- WMO LOOKUP TABLES ---"
+    },
+    {
+      "file": "15-fuel-catalog.js",
+      "banner": "// --- FUEL CATALOG (extended with EV/H2 + amenity capabilities per brand) ---"
+    },
+    {
+      "file": "16-amenity-catalog.js",
+      "banner": "// --- AMENITY CATALOG (per-brand field mapping for Shell/Caltex local data) ---"
+    },
+    {
+      "file": "17-opening-modes.js",
+      "banner": "// --- OPENING MODES ---"
+    },
+    {
+      "file": "18-state-store.js",
+      "banner": "// --- STATE STORE ---"
+    },
+    {
+      "file": "19-hour-index.js",
+      "banner": "// --- findHourIndexForUnixMs ---"
+    },
+    {
+      "file": "20-dom-refs.js",
+      "banner": "// --- DOM REFS ---"
+    },
+    {
+      "file": "21-toast.js",
+      "banner": "// --- Lightweight toast ---"
+    },
+    {
+      "file": "22-smart-router.js",
+      "banner": "// --- SMART ROUTER ---"
+    },
+    {
+      "file": "23-render-pipeline.js",
+      "banner": "// --- RENDER PIPELINE ---"
+    },
+    {
+      "file": "24-visual-loop.js",
+      "banner": "// --- 60FPS VISUAL LOOP ---"
+    },
+    {
+      "file": "25-tile-prefetcher.js",
+      "banner": "// --- MAP TILE PREFETCHER ---"
+    },
+    {
+      "file": "26-audio.js",
+      "banner": "// --- AUDIO ---"
+    },
+    {
+      "file": "27-wake-lock.js",
+      "banner": "// --- WAKE LOCK ---"
+    },
+    {
+      "file": "28-focus-engine.js",
+      "banner": "// --- FOCUS ENGINE ---"
+    },
+    {
+      "file": "29-mag-calibration.js",
+      "banner": "// --- MAGNETOMETER CALIBRATION MODULE ---"
+    },
+    {
+      "file": "30-mag-hooks.js",
+      "banner": "// --- MAGNETOMETER HOOKS (calibrated) ---"
+    },
+    {
+      "file": "31-heading-fusion.js",
+      "banner": "// --- HEADING FUSION (GNSS + Magnetometer) ---"
+    },
+    {
+      "file": "32-process-nodes.js",
+      "banner": "// --- processNodes (hoisted out of watch callback) ---"
+    },
+    {
+      "file": "33-gps-tracking.js",
+      "banner": "// --- GPS TRACKING ENGINE ---"
+    },
+    {
+      "file": "34-route-intel-fetch.js",
+      "banner": "// --- ROUTE INTELLIGENCE FETCH ---"
+    },
+    {
+      "file": "35-route-timeline.js",
+      "banner": "// --- ROUTE INTEL TIMELINE RENDERER ---"
+    },
+    {
+      "file": "36-clock.js",
+      "banner": "// --- CLOCK ---"
+    },
+    {
+      "file": "37-modal-a11y.js",
+      "banner": "// --- APP MODAL A11Y (1.16.5 UI audit F3) ---------------------------"
+    },
+    {
+      "file": "38-chart.js",
+      "banner": "// --- CHART ---"
+    },
+    {
+      "file": "39-normalize-telemetry.js",
+      "banner": "// --- NORMALIZE TELEMETRY ---"
+    },
+    {
+      "file": "40-render-telemetry.js",
+      "banner": "// --- RENDER TELEMETRY UI ---"
+    },
+    {
+      "file": "41-process-payload.js",
+      "banner": "// --- PROCESS TELEMETRY PAYLOAD ---"
+    },
+    {
+      "file": "42-brier-log.js",
+      "banner": "// --- PHASE W3: Brier skill log (forecast-vs-observed) ---"
+    },
+    {
+      "file": "43-fetch-data.js",
+      "banner": "// --- FETCH DATA ---"
+    },
+    {
+      "file": "44-reset.js",
+      "banner": "// --- RESET ---"
+    },
+    {
+      "file": "45-fuel-manager.js",
+      "banner": "// --- FUEL MANAGER ---"
+    },
+    {
+      "file": "46-app-init.js",
+      "banner": "// --- APP INIT ---"
+    },
+    {
+      "file": "47-pwa.js",
+      "banner": "// --- PWA ---"
+    },
+    {
+      "file": "48-aero-hud.js",
+      "banner": "// --- ACTIVE AERO TELEMETRY EXTENSION ---"
+    }
+  ]
+}

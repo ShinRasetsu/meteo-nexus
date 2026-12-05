@@ -118,6 +118,60 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.16.11 — 2026-12-05 (patch: Path B generated source tree + coherent UI design pass)
+
+### Bump rationale
+
+Patch bump 1.16.10 → 1.16.11, user-directed: *"if we could borrow some techniques to make the coding in our app more reliable, produce more vibrant more informative UI and don't look like AI slap UI"* plus *"make optimization and breakdown the index.html so that you could code with it properly"*. No new capability and no fetch/ensemble changes; this is maintainability + visual coherence, so patch class. `sw.js` `APP_CACHE` **v37 → v38** so the regenerated shell reaches installed clients (v37 is already deployed). No commit was made — charter §1.2.
+
+### The ECC question (resolved without installing)
+
+The user asked about `affaan-m/ECC`. An isolated temp-dir probe (no project writes) proved: package real (`ecc-universal@2.2.3`), but its OpenCode adapter is capability-limited (npm plugin loads hooks/tools only; full catalog needs manual copying; `agents-core` target list excludes `opencode`), and its built-in instructions ("many small files, 800 max", "never mutate") directly contradict this app's single-file charter and mutation-based rAF loops. **Not installed.** The one useful habit — fresh-context review after a change — was borrowed by running the existing `perfection-auditor` against this tree; it returned PASS with two LOW findings, both fixed before close.
+
+### Path B — generated single-file source tree
+
+`index.html` is now a **generated artifact**, assembled by `scripts/build-app.mjs` from:
+
+```
+src/index.template.html  ─┐
+src/app/manifest.json    ─┼─→ npm run build:app ─→ index.html (shipped)
+src/app/00..48-*.js      ─┘
+```
+
+- 49 byte-exact fragments cut at top-level `// --- BANNER ---` lines, plus the template with a `/*__APP_MODULE__*/` token. Buffer I/O preserves CRLF/UTF-8 exactly (the 1.5.0 encoding incident is why).
+- Initial round trip was byte-identical to the pre-split file: **850,337 bytes, sha256 `ea12dce238ea77d2`** — so *every existing scanner kept proving the exact bytes that ship* with zero scanner rewrites; `'unsafe-inline'` and SW precache stay untouched.
+- `expectedModuleBytes` in the manifest is a deliberate-edit pin (it caught both real fragment edits). `build:app:check` is wired into `npm run check`, `precheck` and `deploy.bat`: drift is a ship-blocker.
+- `eslint.config.js` ignores `src/app/**` (fragments are incomplete by design), lints `scripts/**/*.mjs` with Node globals. `AGENTS.md` §2/§10/§13 document the new source-of-truth and the no-hand-edit rule.
+
+### Coherent design pass (all four user-selected moves)
+
+1. **Unify the color system** — UV value moved `text-brand-purple` → `text-brand-warning` (amber), matching its HIGH band; teal remains the sole primary accent, blue stays wind/humidity, amber/red reserved for warnings. Dead duplicate `--ink-*` tokens were removed after the perfection-auditor showed zero consumers and a drift against `--brand-warning` (`#eab308`); brand tokens remain the single color source.
+2. **Density and typography** — real-CSS `.metric-label { white-space: nowrap }` (no more "MAX UV" wrapping at 390 px) and `.metric-value { font-variant-numeric: tabular-nums }`, carried through `updateClass` so re-render cannot drop the contract (auditor LOW #1, fixed).
+3. **Honest empty states** — `is-placeholder` in the initial markup (dim `#9ca3af`), toggled at fetch cadence against `--` / `NO DATA` / `ACQUIRING`; live-proven 8 → 0 placeholders when data lands.
+4. **Aero HUD detail** — heading tape labels changed from `String(d/10)` (cryptic "17"/"19" beside a literal "S") to `String(d).padStart(3,'0')` with cardinals preserved; mount-time build only, verified `N/010/020/030/040/050` on the rig.
+
+### Files touched
+
+`VERSION` → 1.16.11 · `package.json` (version) · `sw.js` (APP_CACHE v38) · `tests/sanity.test.js` (2 guards consciously REVISED per §1.6: APP_CACHE v37 → v38, rationale retargeted) · `AGENTS.md` (§2 row, §10 prohibitions, §11 numbers, §13) · `HISTORY.md` (this chapter) · `index.html` (generated) · `src/index.template.html` · `src/app/manifest.json` · `src/app/40-render-telemetry.js` · `src/app/48-aero-hud.js` · `scripts/build-app.mjs` (new) · `eslint.config.js` · `deploy.bat`.
+
+### Gates run + evidence
+
+- `npm run build:app` → 852,647 bytes, sha256 `74832dc8b58f8ed1`; `build:app:check` OK.
+- `npm run lint` 0 · `npm test` sanity **598/598** + unit **54/54** · `npm run audit` 10/10 (extract+parse OK module 1054..12037 / 763,549 B, TDZ 0, fp 0, brace depth=0/max=12, CSP 0 gaps, domnull 0, visual PASS — single `--hud-rot` writer, inventory byte-stable, shell PASS, csp-evaluator 4 documented + 2 advisory + 0 blocking, osv 9 deps 0 vulns) · `npm run audit:verify` **30/30** · `npm run precheck` green (Tailwind v4.3.3, no CSS drift) · `node tests/audit-unified.mjs` **39 checks PASS + Perfection PASS (0 stairs, 0 janks)** · `npx playwright test` **3 passed — axe 0 violations, pin EMPTY**.
+- **Perfection-auditor (E6 judgement)**: PASS — 0 stairs, 0 janks, 0 charter violations; two LOW scanner-blind follow-ups (class loss through `updateClass`, dead ink tokens) both fixed and the whole gate re-run green.
+- **Live runtime pass (chrome-devtools rig, real pin the user's pin (Calamba, Laguna), 390×844-class viewport):** full upstream chain 200 (Open-Meteo, RadarFrames/coverage/tile, METAR proxy, AQ, marine), OVERCAST 27°, wind 17 km/h, AQI 38, UV 6.8 HIGH, **0 red console errors**. Focus diagnostics and Aero fullscreen exercised; apparent right-edge clipping was proven a rig artifact (`document.scrollWidth === innerWidth === 426`, zero overflowing elements), so no phantom fix was applied.
+- Fetch Gate §6 **not re-triggered by §2** (no fetch URLs, triggers or math touched); the live boot above captured the healthy chain on this tree anyway. Visual runtime §7 **not re-triggered** (no transform/rotation writers touched; scanner inventory byte-stable), but focus/Aero states were exercised live as recorded.
+
+### Blind spots considered (§8)
+
+Races: placeholder class toggles run on the single-threaded fetch-cadence render chain; the build is an offline file transform with no runtime concurrency. Leaks: no listeners/timers added; one mount-time tape rebuild unchanged. Coercion: the placeholder regex tests already-rendered text only; no numeric gates changed. Off-by-one: fragment boundaries are exact line cuts, proven by a byte-equal round trip before any edit; the manifest byte pin catches partial writes. Unhandled rejections: none added (all new code is synchronous). import(): none. Perf: placeholder marking is 8 class toggles per fetch, tape labels are mount-once; fluidity Perfection PASS. A11y: axe stays EMPTY; contrast of `#9ca3af` on black ≈8:1 and amber UV ≈10:1. Visual compositing: no pane/marker/rotation writer touched; scanner inventory byte-stable. Residual: the generated `index.html` must be rebuilt whenever a fragment changes — mitigated by `build:app:check` in precheck and deploy.bat; a true ES-module split (Path A) remains a deliberate future major.
+
+### PENDING (user / next session)
+
+Real-device pass for the new empty states, UV tone and tape labels; second-boot v38 update path on installed clients; the standing PENDING list from 1.16.10 (pinch feel, STOP freeze, short-route ladder, etc.). No git tag created — optional per §9 step 7.
+
+---
+
 ## 1.16.10 — 2026-10-30 (patch: zoom re-anchor — the map no longer slides sideways, and no longer goes blank, while zooming (wheel + pinch))
 
 ### Bump rationale

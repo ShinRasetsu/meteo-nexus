@@ -710,7 +710,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v37'", "sw.js APP_CACHE v37 — 1.16.10 post-release revision 3e bug-hunt round (consciously revised per §1.6: v36 is already on deployed clients, so the hunt-round fixes need a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v38'", "sw.js APP_CACHE v38 — 1.16.11 Path B source split + coherent design pass (consciously revised per §1.6: v37 is already on deployed clients, so the regenerated shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -865,7 +865,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v37", "sw.js 1.16.10 (rev3e): APP_CACHE v37 — the bug-hunt-round fixes need a new cache key or the deployed v36 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v38", "sw.js 1.16.11: APP_CACHE v38 — the regenerated indexed shell needs a new cache key or the deployed v37 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +

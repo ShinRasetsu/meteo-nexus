@@ -56,6 +56,7 @@ it - never earlier.
 | Changed surface | Required gates |
 |---|---|
 | Inline module JS in index.html | Full pipeline |
+| `src/app/*.js` fragment / `src/index.template.html` / `scripts/build-app.mjs` | `npm run build:app` then Full pipeline — generated `index.html` must stay byte-identical to the shipped artifact until a deliberate rebuild |
 | CSS / Tailwind input | npm run precheck (pipeline + Tailwind build) |
 | worker.js | Full pipeline; math fns must stay mirrored with main-thread copies (sec 10) |
 | sw.js | Full pipeline |
@@ -275,7 +276,12 @@ From HISTORY.md "How to bump version in a new session":
   use visibility-aware setTimeout recursion.
 - Do not move section logic out of the inline module into separate files
   without re-coordinating the whole audit pipeline - the scanners depend on
-  the extracted-block shape.
+  the extracted-block shape. The sanctioned exception is sec 13 (Path B):
+  edit `src/app/*.js` fragments, rebuild with `npm run build:app`, and keep
+  the generated `index.html` shape intact.
+- Never hand-edit generated `index.html` (sec 13) — edit the fragment under
+  `src/app/` (or `src/index.template.html`) and rebuild. `precheck` and
+  `deploy.bat` run `build:app:check` to make drift a ship-blocker.
 - Do not change worker.js math functions without their main-thread siblings
   (fastDistance is duplicated intentionally).
 - Do not change deploy.bat to skip git pull --rebase.
@@ -297,7 +303,7 @@ From HISTORY.md "How to bump version in a new session":
 - No new fetch/Worker/URL origin without a CSP meta entry - let audit:csp
   confirm, but manual review beats the scanner catching it last.
 
-## 11. Reference numbers (verified v1.16.10, 2026-10-30)
+## 11. Reference numbers (verified v1.16.11, 2026-12-05)
 
  - sanity.test.js - 598 substring assertions / 0 failing (incl. 4 negative-pair
   removals: sec-plot, altimeter+rel-angle, CRS/TAL, Regime/Spread/Brier+NO ROUTE;
@@ -454,8 +460,9 @@ From HISTORY.md "How to bump version in a new session":
   when the same block applies a hard rate cap ≤ CONFIG.maxPlantedRateDegS
   — the 1.14.0 planted-feel contract) plus meta-verifier
   + unified audit-unified.mjs (single-extract, 39 checks, E1-E6)
- - index.html - ~11968 lines / ~819 KB; inline module lines 995-11944 (~761 KB)
+ - index.html - ~12061 lines / ~833 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1054-12037 (~746 KB)
  - worker.js - 316 lines; sw.js - 528 lines; fuel-stations.js - 368 lines
+ - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 765589); scripts/build-app.mjs is the only writer of index.html
 - ESLint - ecmaVersion 2022 (eslint.config.js:32,46); no-empty with
   allowEmptyCatch:false (eslint.config.js:19)
 - TypeScript - not used. Bundler - none; @tailwindcss/cli for CSS only.
@@ -577,3 +584,40 @@ Rules (binding):
    though it would run agent-side: ground-truth probing goes through the
    same primitives the app uses (raw fetch, chrome-devtools network
    panel), so wrappers only add schema risk and hide API shape traps.
+
+## 13. Source layout — Path B generated single file (2026-12-05)
+
+The editable source of the inline engine is **`src/app/NN-name.js`** (49 byte-exact
+fragments, ordered by `src/app/manifest.json`), plus **`src/index.template.html`**.
+**`index.html` is a generated artifact** — never hand-edit it.
+
+```
+src/index.template.html  ─┐
+src/app/manifest.json    ─┼─→ npm run build:app ─→ index.html (shipped)
+src/app/00..48-*.js      ─┘
+```
+
+Why this shape (rather than a true ES-module split): the audit scanners,
+`extract-module.mjs`, `sanity.test.js`, `shell-audit.mjs`, the CSP `'unsafe-inline'`
+contract, `sw.js` precache and `deploy.bat` all key off one generated file. Keeping
+its bytes identical means every gate keeps proving exactly what ships, with zero
+scanner rewrites. The initial split was byte-verified round-trip: 850,337 bytes,
+sha256 `ea12dce238ea77d2...` (unchanged from the pre-split single file).
+
+Rules:
+1. Edit a fragment (or the template), then `npm run build:app`. Commit BOTH the
+   fragment and the regenerated `index.html` together. A deliberate fragment
+   size change also requires updating `expectedModuleBytes` in
+   `src/app/manifest.json` — that pin is what makes an accidental partial
+   edit fail loudly instead of shipping a half-applied source tree.
+2. `npm run build:app:check` (inside `precheck` and `deploy.bat`) fails on drift —
+   a stale generated file is a ship-blocker, same class as the 1.5.0 encoding incident.
+3. Fragments are NOT standalone modules: they share one top-level scope after
+   concatenation, so a `const` declared in fragment 18 is visible in fragment 39.
+   E2 TDZ scanning still runs on the assembled extract, so use-before-declare
+   across fragments is caught by the existing scanner.
+4. `eslint.config.js` ignores `src/app/**` because fragments are incomplete by
+   design; `scripts/**/*.mjs` is linted with Node globals instead.
+5. To move a section between fragments, cut at a `// --- BANNER ---` line so the
+   manifest order stays semantically meaningful. Do not introduce `import`/`export`
+   without re-coordinating the whole pipeline (that is Path A / major version).

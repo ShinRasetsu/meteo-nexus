@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>MeteoNexus | Active Telemetry HUD</title>
+<meta name="description" content="Glanceable multi-model weather verdicts with radar and METAR ground truth, drive-mode navigation, and offline-first PWA telemetry for the road.">
+    
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://api.open-meteo.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://gmaps-proxy.strikefreedomnine.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://unpkg.com; script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://marine-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://tilecache.rainviewer.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://gmaps-proxy.strikefreedomnine.workers.dev; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#000000">
+    <!-- Modern Web Guidance (dark-mode): declare supported schemes in HTML
+         (MANDATORY per guide) so the browser themes native UI pre-paint;
+         :root { color-scheme: dark; } carries the page-level contract. -->
+    <meta name="color-scheme" content="dark">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+    
+    <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+    <link rel="dns-prefetch" href="https://api.open-meteo.com">
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+    <link rel="preconnect" href="https://router.project-osrm.org" crossorigin>
+    <link rel="preconnect" href="https://valhalla1.openstreetmap.de" crossorigin>
+    
+    <link rel="preload" as="style" href="./tailwind.min.css">
+    <link rel="preload" as="script" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous">
+
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js" integrity="sha384-JU5BZoPLFT50NKsen0cKt0RTuYeiJ8LaXWA97AZ+JjLppaQ72oIFUVre0Vb/MBYO" crossorigin="anonymous">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js" integrity="sha384-zD+VnXMUMWCArv4u3Gxh8to370Q7NeoMtDYNNhnw8711mv1amoE8p4oDmdc7d7xy" crossorigin="anonymous">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js" integrity="sha384-4945sCngUQDV87Ya/YMj0C/CtNaGKMyhUP6ilixT6PaLNU/Wfb64r91sLpw+uD/q" crossorigin="anonymous">
+
+    <link rel="stylesheet" href="./tailwind.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous" defer></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <!-- Google Fonts CSS is intentionally SRI-less: the response is dynamically
+         generated per browser (different woff2 URLs / @font-face rules based on
+         the User-Agent), so a single sha384 would break for non-matching UAs. -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@500;700;800&display=optional" rel="stylesheet">
+<!-- 1.15.0 CLS fix: the two exact latin woff2 files the CWV trace showed
+swapping in post-paint (Inter 400 + JetBrains Mono 500) shift #status-text
++ #sec-map (0.0946 of the 0.10 CLS). Preload starts them at parse time;
+display=optional guarantees they are either ready pre-paint or not used
+this visit (zero swap = zero shift). The SW CDN_PRECACHE (1.15.0) warms
+them for instant render on every later boot. -->
+<link rel="preload" href="https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwg.woff2" as="font" type="font/woff2" crossorigin>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous" defer></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" integrity="sha384-n6BdBD4Ahcb9IGZDgjgv0hV2a/y2WOCf1n0kEMZDpZySy/Hv1QMAtLIrC3y9oIZD" crossorigin="anonymous" />
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js" integrity="sha384-Le/Ab4WG5Ezkdf4RS5P5eZrpmvNgcZ4QcTozVDXGoOsTxGroBLM4e9OSqeh6V26n" crossorigin="anonymous" defer></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js" integrity="sha384-MTDrIlFOzEqpmOxY6UIA/1Zkh0a64UlmJ6R0UrZXqXCPx99siPGi8EmtQjIeCcTH" crossorigin="anonymous" defer></script>
+    
+    <script>
+        const THEME_COLORS = { 
+            teal: '#14b8a6', blue: '#3b82f6', purple: '#a855f7', 
+            orange: '#f59e0b', red: '#ef4444', success: '#22c55e', warning: '#eab308' 
+        };
+
+        window.__METEO_CORE_STATE = {
+            gnssHeading: null,
+            // FIX-1.4.1b: removed dead `gnssAcc` field — the comment claimed it was
+            // "consumed by MagHeadingFuser.fuse() via executeRenderPipeline", but
+            // fuse() receives accuracy as a direct parameter (called from the GPS
+            // tick with pos.coords.accuracy); the field had zero writers and zero
+            // readers anywhere in the repo. Keeping a field whose doc lies invites
+            // exactly the silent-contract-drift class of bug this audit chain exists
+            // to prevent. If fusion ever needs per-tick accuracy in state, add the
+            // field back WITH the write site.
+            speed: 0,
+            altitude: null,
+            topoAltitude: null,
+            windDir: null,
+            windSpeed: 0,
+            windGust: 0,
+            lastGnssUpdate: 0,
+            fusedHeading: null,
+            liveMagHeading: null,
+            rawMagHeading: null,
+            rawMagAt: 0,
+            smoothedHeading: null,
+            brierScores: null,
+            weatherCode: null, isDay: null, isRainingNow: false,
+            radarNow: null, routeNodesRadarSummary: null, metarObs: null,
+            precipitation: null, rain: null, showers: null, snowfall: null,
+            cloudCover: null, pressure: null, visibility: null,
+            temperature: null, apparentTemp: null, tempTrend: null,
+            sunPair: null, groundSpeed: null,
+            aq: null, marine: null, routeElev: null,
+            units: 'kmh', nav: null, rainEta: null
+        };
+    </script>
+
+    <style>
+        html { scrollbar-width: thin; scrollbar-color: #333 #111; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #111; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .vertical-scroll { scrollbar-width: thin; scrollbar-color: #14b8a6 #1a1a1a; }
+        .vertical-scroll::-webkit-scrollbar { width: 8px; }
+        .vertical-scroll::-webkit-scrollbar-track { background: #1a1a1a; border-radius: 4px; }
+        .vertical-scroll::-webkit-scrollbar-thumb { background: #14b8a6; border-radius: 4px; }
+        
+        body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; background-color: #000000; overscroll-behavior-y: none; }
+        /* Native UA control theming contract (Basecoat design reference,
+           first real-use polish pass 2026-10-23): the app is permanently
+           dark. Without this declaration the UA renders native <select>
+           option popups, text carets, autofill and page scrollbars in the
+           LIGHT scheme on Windows/Linux — a white dropdown over a black
+           modal. Declared in real CSS (not a utility) so a stale
+           precompiled stylesheet can never drop it. */
+        :root { color-scheme: dark; }
+        input:focus, button:focus, select:focus { outline: none; box-shadow: 0 0 0 2px #14b8a6; }
+        /* 1.16.5 (UI audit F2): sr-only custom controls (checkboxes,
+           toggles) CLIP their own focus ring away — clip-path:inset(50%)
+           clips the box-shadow too — so keyboard users had NO focus
+           indicator on any of them (live-proven: focused #pref-toll shows
+           the ring on the 1px input, none on the visual track). Ring the
+           VISUAL control (the div immediately after the input) instead.
+           :focus-visible only — label taps forward :focus to the input,
+           and a ring on every tap would be visual noise on a driving HUD. */
+        input.sr-only:focus-visible + div { box-shadow: 0 0 0 2px #14b8a6; }
+        .no-select { user-select: none; -webkit-user-select: none; }
+
+        .leaflet-routing-container { display: none !important; } 
+        .leaflet-control-scale-line { 
+            background: rgba(17, 17, 17, 0.9) !important; 
+            color: #14b8a6 !important; 
+            border: 1px solid #2a2a2a !important; 
+            border-top: none !important; 
+            text-shadow: none !important; 
+            box-shadow: none !important; 
+            border-bottom: 2px solid #14b8a6 !important; 
+            border-left: 2px solid #14b8a6 !important; 
+            border-right: 2px solid #14b8a6 !important; 
+            border-radius: 0 0 4px 4px; 
+            font-weight: bold; 
+            font-family: 'JetBrains Mono', monospace; 
+        }
+        
+        #hud-map, #live-compass-icon, .leaflet-map-pane, .leaflet-layer { 
+            will-change: transform; transform: translateZ(0); backface-visibility: hidden; 
+        }
+        
+        #hud-map {
+            background-color: #111111 !important;
+            --user-heading: 0deg;
+            /* 1.16.10 (rev3): the map owns its gestures. The browser's native
+               pinch-zoom/page-pan must never fire over it — with Leaflet's own
+               TouchZoom disabled (we drive pinch ourselves) nothing else was
+               suppressing it, so finger gestures zoomed the BROWSER UI instead
+               of the map (user report 2026-10-31). touch-action:none hands all
+               touch behavior to our handlers: one-finger pan = Leaflet Drag,
+               pinch = our pin-anchored handler, taps = marker/popup clicks
+               (touch-action does not affect click synthesis). */
+            touch-action: none;
+        }
+        /* 1.16.10 (rev3): snappier zoom easing. Leaflet's own transition is
+           0.25s cubic-bezier(0,0,0.25,1) — with our per-move pinch re-targeting
+           that cadence, the map geometry trailed the fingers by up to a quarter
+           second ("feels like high ping" - user report). 0.12s keeps the glide
+           character while tracking the fingers tightly; it still covers typical
+           tile fetches, which is the one job the transition has (holding the
+           previous frame so a zoom never blanks). Same curve, shorter duration.
+           Leaflet's rule is matched selector-for-selector and loses on document
+           order (this block follows the leaflet.css <link>). */
+        .leaflet-zoom-anim .leaflet-zoom-animated {
+            transition: transform 0.12s cubic-bezier(0, 0, 0.25, 1) !important;
+        }
+        /* Smear the rotation unlock/relock over 250ms so the map doesn't snap
+           130°+ in a single rAF frame when the user drags the map mid-tactical-
+           mode. Only applied transiently: dragstart adds it for the unlock-to-0,
+           the re-lock path adds it right before applyTacticalMode, then both
+           remove it before the live heading-follow drive resumes. */
+        #hud-map.hud-rotating { transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1); }
+        .hud-moving .user-dot { opacity: 0 !important; transform: scale(0.5) !important; }
+        .hud-moving .user-arrow { opacity: 1 !important; transform: scale(1) !important; }
+        .hud-idle .user-dot { opacity: 1 !important; transform: scale(1) !important; }
+        .hud-idle .user-arrow { opacity: 0 !important; transform: scale(0.5) !important; }
+
+        /* Modern Web Guidance (motion guide): no `transition-all`; list exactly
+           what changes. Keeps non-motion + visual transitions; `filter` retained
+           for night-mode dimming (body.night swaps brightness/saturate). */
+        .hud-card {
+            transition-property: background-color, border-color, color, filter, opacity, transform, box-shadow;
+            transition-duration: 0.5s;
+            transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ─── Modern Web Guidance HUD polish (additive; current dark style preserved) ─── */
+        /* dark-mode guide: accent-color aligns native controls with brand teal;
+           progressive enhancement, no effect on the custom sr-only checkboxes. */
+        html { accent-color: var(--color-brand-teal, #14b8a6); }
+        /* typography guide: balanced headings on a dense dark HUD. */
+        h1 { text-wrap: balance; }
+        /* css guide §9 shapes: squircle corners; progressive enhancement
+           over existing border-radius; ignored by unsupported browsers. */
+        .hud-card { corner-shape: squircle; }
+
+        /* Modern Web Guidance (interactions-in-complex-layouts): the telemetry
+           card is the project's main isolated dashboard widget — scope
+           containment so internal mutations cannot trigger page-wide reflows. */
+        #main-status-card { contain: layout style; }
+
+        /* Modern Web Guidance (accessibility, visually-hidden utility, §3):
+           keeps content in the a11y tree while visually hiding it; the
+           :focus-within/:active exception lets focusable targets (skip link,
+           sr-only form controls) become visible. */
+        .visually-hidden:where(:not(:focus-within, :active)) {
+            position: absolute !important;
+            clip-path: inset(50%) !important;
+            overflow: hidden !important;
+            width: 1px !important;
+            height: 1px !important;
+            margin: -1px !important;
+            padding: 0 !important;
+            border: 0 !important;
+            white-space: nowrap !important;
+        }
+        .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(105%); }
+        .smooth-glide { will-change: transform; transform: translateZ(0); }
+
+        /* Night mode — toggled on body.night when is_day=0. Preserves night vision by
+           dimming HUD chrome + intensifying map dark filter. Transitions over 800ms so
+           the day→night swap doesn't flash the driver. */
+        body.night .hud-card { filter: brightness(0.72) saturate(0.85); }
+        body.night .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(78%) contrast(115%); }
+        body.night header, body.night footer { filter: brightness(0.7); }
+        body.night .text-brand-teal { filter: brightness(0.85); }
+        body.night .text-brand-red  { filter: brightness(0.85); }
+        body.night { background-color: #050505 !important; }
+        body.night, body.night .hud-card, body.night header, body.night footer,
+        body.night .text-brand-teal, body.night .text-brand-red,
+        body.night .leaflet-tile-pane { transition: filter 800ms ease, background-color 800ms ease; }
+
+        /* Portrait phones (width < 768px): slide the quick-glance strip down below
+           the top-left speed/compass cluster so they don't overlap. The strip sits
+           just above the bottom-right tactical/mcalibration buttons. The inner
+           chip is allowed to flex-wrap so the 5 fields + 4 separators land on two
+           rows when the natural content width exceeds the available strip width —
+           the previous `whitespace-nowrap + overflow-hidden` pair silently clipped
+           the | separators mid-glyph on 360-414px viewports as soon as real values
+           ("RAIN 0.5mm", "VIS 10.0km", "WIND 23@145°") pushed the line past the
+           viewport. Wrapping on its own looks odd with the | chars sitting at row
+           edges, so we hide them on portrait and let the gap-* between chips do
+           all the visual separation — each row reads as a clean cluster.
+
+           bottom offset: 8.5rem (136px), NOT 5rem (80px). The strip's containing
+           block is the map wrapper (450px tall on mobile). At 80px the strip's
+           vertical band (80-104px) overlapped the bottom-right tactical/magcal
+           button stack (24px + 48px + 12px + 40px ≈ 124px tall) and the full-width
+           strip slid behind the buttons — readable content was pushed left, and
+           the strip read as "mid-bottom of the map". 136px clears the button
+           stack with a 12px breathing gap. */
+        @media (max-width: 767px) {
+            #hud-glance-strip {
+                top: auto !important;
+                bottom: 8.5rem !important;
+                left: 0.75rem !important;
+                right: 0.75rem !important;
+                max-width: none !important;
+                transform: none !important;
+            }
+            /* Hide the | separators on portrait so the wrap reads as clean chips
+               rather than rows starting/ending with a stray divider glyph. The
+               gap-1 between items carries the visual separation cleanly. */
+            #hud-glance-strip .hud-glance-sep { display: none !important; }
+            /* Cap the chip height growth so a 2-row wrap doesn't approach the
+               tactical buttons cluster just above. 3 lines max = 5 + 4 fields
+               worst case (~46px), well clear of the 80px bottom-offset. */
+            #hud-glance-strip-inner { max-height: 56px; overflow: hidden; }
+        }
+
+        .section-hidden { display: none !important; }
+        .section-fullscreen { 
+            position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; 
+            z-index: 9999 !important; margin: 0 !important; border-radius: 0 !important; max-width: none !important; 
+            height: 100vh !important; overflow-y: auto !important; background-color: #000000 !important; 
+        }
+        .section-fullscreen .map-wrapper { height: calc(100vh - 100px) !important; }
+        /* U3-PLOT: the chart now lives inside the telemetry focus block, so its
+           fullscreen height is BOUNDED — the old sec-plot rule (100vh - 80px)
+           would push the matrix/outlook/envelope below the fold. */
+        #sec-telemetry.section-fullscreen .chart-wrapper { height: clamp(240px, 42vh, 420px) !important; }
+        
+        .custom-popup-dark .leaflet-popup-content-wrapper,
+        .custom-popup-dark .leaflet-popup-tip {
+            background-color: #1a1a1a;
+            color: #fff;
+            border: 2px solid #f59e0b;
+            box-shadow: 0 0 15px rgba(245,158,11,0.3);
+            border-radius: 12px;
+        }
+        /* FIX (deep audit): the .custom-popup-dark transform below was REMOVED.
+           It was the original standalone popup counter-rotation; the JS pane
+           sync (applyHudCssRotation -> .leaflet-popup-pane) superseded it.
+           Keeping both stacked -h+h+h = +h: popups leaned WITH the heading.
+           Contract C3 of tests/visual-audit.mjs now forbids re-adding a
+           CSS-side --user-heading rotation on popup containers. */
+        /* PERF-P2: single-var rotation. applyHudCssRotation writes ONLY
+           --hud-rot on #hud-map; these rules derive every transform from it:
+           map = -rot, managed overlay panes = +rot. Contracts C1/C2 of
+           tests/visual-audit.mjs enforce the signs and coverage. */
+        #hud-map {
+            transform: rotate(calc(-1 * var(--hud-rot, 0deg)));
+        }
+        .leaflet-popup-pane,
+        .leaflet-upright-pane {
+            transform: rotate(var(--hud-rot, 0deg));
+        }
+        .custom-popup-dark .leaflet-popup-close-button {
+
+            color: #9ca3af !important;
+        }
+        /* U1 SAFE-AREA: dash mounts put notched-phone cutouts over content.
+           max() keeps Tailwind's intended padding as the floor and grows by
+           the hardware inset when present. Mirrors p-2 / md:p-6 / lg:p-8. */
+        .safe-body {
+            padding-top: max(0.5rem, env(safe-area-inset-top));
+            padding-right: max(0.5rem, env(safe-area-inset-right));
+            padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+            padding-left: max(0.5rem, env(safe-area-inset-left));
+        }
+        @media (min-width: 768px) {
+            .safe-body {
+                padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
+                         max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+            }
+        }
+        @media (min-width: 1024px) {
+            .safe-body {
+                padding: max(2rem, env(safe-area-inset-top)) max(2rem, env(safe-area-inset-right))
+                         max(2rem, env(safe-area-inset-bottom)) max(2rem, env(safe-area-inset-left));
+            }
+        }
+        /* U1: additive insets for absolutely-positioned map overlays so chips
+           and buttons never sit under the notch/camera housing. */
+        .overlay-safe {
+            margin-top: env(safe-area-inset-top);
+            margin-right: env(safe-area-inset-right);
+            margin-bottom: env(safe-area-inset-bottom);
+            margin-left: env(safe-area-inset-left);
+        }
+        /* U3: minimum touch target for driving-relevant controls (bumpy-road /
+           glove test). Desktop density barely changes (min wins only when smaller). */
+        .tap-48 { min-width: 48px; min-height: 48px; }
+        /* 1.16.5 (UI audit F7): the focus-drag handle is a 40x4px visual —
+           far under any hit-area floor, and (F1) its bg token was dead so
+           it was also INVISIBLE. ::after extends the hittable band to
+           ~28px with ZERO layout growth (the wrapper sits in the card's
+           first row; padding would push the map down). Taps in the band
+           perform the same toggleFocus('sec-telemetry') the adjacent
+           expand button does, so an extended zone cannot mis-fire. */
+        #focus-drag-handle { position: relative; cursor: pointer; }
+        #focus-drag-handle::after { content: ''; position: absolute; left: -6px; right: -6px; top: -12px; bottom: -12px; }
+        /* U2-FOCUS: density-by-mode. Diagnostic rows (node strip, model table,
+           spread/regime line) exist only for the fullscreen readout — hidden in
+           the driving glance, revealed by the existing focus class. Zero JS. */
+        .focus-only { display: none !important; }
+        #sec-telemetry.section-fullscreen .focus-only { display: flex !important; }
+        #sec-telemetry.section-fullscreen .focus-only.focus-grid { display: grid !important; }
+        /* AERO focus-only: dense diagnostics (VIS, pressure, Brier) only in fullscreen */
+        .aero-focus-only { display: none !important; }
+        .aero-fullscreen .aero-focus-only { display: flex !important; }
+        .aero-fullscreen .aero-focus-only.aero-focus-grid { display: grid !important; }
+        /* AERO corners: fullscreen puts 2 chips in each corner (TL/TR/BL/BR)
+           around the centered dial — 8 chips balanced (Sun is the 8th).
+           Wide screens keep absolute corner flanks; on narrow viewports the
+           rows join the normal flow (row-top above the dial via order:-1)
+           so nothing can overlap the ring. Threshold 768px matches the
+           portrait convention used by the glance strip.
+           GEOMETRY PIN (real CSS, not Tailwind utilities): the HUD card is
+           injected at runtime and a stale tailwind.min.css (SW-cached) drops
+           new utilities silently — content-sized ragged chips were the
+           visible symptom. These rules hold corners/chips equal regardless
+           of which utilities survived the build. */
+        #aero-vector-card.aero-fullscreen #aero-corner-tl,
+        #aero-vector-card.aero-fullscreen #aero-corner-tr,
+        #aero-vector-card.aero-fullscreen #aero-corner-bl,
+        #aero-vector-card.aero-fullscreen #aero-corner-br { width: 10rem; }
+        @media (min-width: 768px) {
+            #aero-vector-card.aero-fullscreen #aero-corner-tl,
+            #aero-vector-card.aero-fullscreen #aero-corner-tr,
+            #aero-vector-card.aero-fullscreen #aero-corner-bl,
+            #aero-vector-card.aero-fullscreen #aero-corner-br { width: 11rem; }
+        }
+        #aero-vector-card.aero-fullscreen .aero-chip {
+            min-height: 4rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 0.375rem 0.625rem;
+            box-sizing: border-box;
+        }
+        /* AERO TAPES (Garmin G3X-style) theme for JS-generated ticks/labels:
+           plain classes (not Tailwind) so the mount-time innerHTML build can
+           never be broken by a stale precompiled stylesheet. Geometry rides
+           inline styles; only theme lives here. */
+        .tape-strip { position: absolute; top: 0; left: 0; width: 100%; will-change: transform; }
+        .tape-tick { position: absolute; background: #4b5563; }
+        .tape-tick.tape-major { background: #9ca3af; }
+        .tape-tick.tape-neg { background: #7f1d1d; }
+        .tape-vlabel.tape-neg { color: #ef4444; }
+        .tape-label, .tape-vlabel {
+            position: absolute; color: #9ca3af; white-space: nowrap;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700;
+        }
+        .tape-label { transform: translateX(-50%); }
+        .tape-caret-down {
+            position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+            width: 0; height: 0; border-left: 6px solid transparent;
+            border-right: 6px solid transparent; border-top: 8px solid #14b8a6;
+            filter: drop-shadow(0 0 6px rgba(20,184,166,0.8));
+        }
+        .tape-caret-right {
+            position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+            width: 0; height: 0; border-top: 8px solid transparent;
+            border-bottom: 8px solid transparent; border-left: 11px solid #3b82f6;
+            filter: drop-shadow(0 0 6px rgba(59,130,246,0.8));
+        }
+        .tape-caret-left {
+            position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+            width: 0; height: 0; border-top: 8px solid transparent;
+            border-bottom: 8px solid transparent; border-right: 11px solid #f59e0b;
+            filter: drop-shadow(0 0 6px rgba(245,158,11,0.8));
+        }
+        @media (max-width: 767px) {
+            #aero-vector-card.aero-fullscreen #aero-radar-card {
+                justify-content: flex-start;
+                overflow-y: auto;
+                padding-top: max(4.5rem, env(safe-area-inset-top));
+                padding-bottom: max(6.5rem, env(safe-area-inset-bottom));
+            }
+            #aero-vector-card.aero-fullscreen #aero-row-top,
+            #aero-vector-card.aero-fullscreen #aero-row-bottom {
+                position: static;
+                align-self: stretch;
+                margin-left: 0.75rem;
+                margin-right: 0.75rem;
+            }
+            #aero-vector-card.aero-fullscreen #aero-row-top {
+                order: -1;
+                margin-top: 0.5rem;
+            }
+            #aero-vector-card.aero-fullscreen #aero-row-bottom {
+                margin-top: 0.5rem;
+                margin-bottom: 0.5rem;
+            }
+        }
+        /* 2026-12-05 coherent design pass — real CSS (GEOMETRY-PIN doctrine),
+           never a Tailwind utility that a stale precompiled sheet can drop.
+           One primary accent (teal), blue only for wind/humidity, amber/red
+           reserved for warnings. Placeholders are dimmed, never mistaken for
+           a measurement. */
+        /* Tailwind's brand-* tokens remain the single color source of truth;
+           duplicate ink vars were removed because they had no consumers and
+           drifted from --brand-warning (#eab308). */
+        .metric-label { white-space: nowrap; }
+        .metric-value { font-variant-numeric: tabular-nums; }
+        /* Single-class selector: equal specificity to Tailwind's text-* utilities
+           and later in the cascade, so it wins at boot AND after render. */
+        .is-placeholder { color: #9ca3af; }
+        @media (prefers-reduced-motion: reduce) {
+            #radar-dial-scaler { transition: none !important; }
+            #ui-radar-wind-ghost-1, #ui-radar-wind-ghost-2, #ui-radar-wind-ghost-3 { transition: none !important; }
+            /* 1.16.5 (UI audit F5): Tailwind's animate-pulse/bounce ship no
+               reduced-motion guard of their own, while Font Awesome's own
+               block DOES stop fa-spin (live-proven at the pin under
+               emulate reduce: fa-spin 0.001s vs pulse 2s still running).
+               Kill them the same way FA does — effectively single-shot at
+               0.01ms. Users: low-conf dot, recenter chip icon, install
+               button; the color/glow state cues all survive without motion. */
+            .animate-bounce, .animate-pulse { animation-duration: 0.01ms; animation-iteration-count: 1; }
+            /* 1.16.7 (modal entrance animation): the one-shot open animation
+               joins the kill list — reduced-motion users get the instant
+               reveal the app shipped with before this round. */
+            #custom-modal, #fuel-settings-modal, #magcal-modal,
+            #custom-modal > div, #fuel-settings-modal > div, #magcal-modal > div {
+                animation: none !important;
+            }
+        }
+        /* 1.16.7 (modal entrance): the three app modals previously snapped in
+           with a bare hidden-class toggle (showAppModal only removed 'hidden'
+           — no transition existed anywhere in the modal path). A 160ms root
+           fade + 200ms panel scale-in runs on every unhide (CSS animations
+           restart when an element leaves display:none), no JS change needed.
+           The toast already proves the pattern in-app; exit animation is
+           deliberately deferred (needs an animationend handoff before the
+           hidden toggle + double-tap guard). */
+        @keyframes _modalRootIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes _modalPanelIn { from { opacity: 0; transform: scale(0.96) translateY(10px); } to { opacity: 1; transform: none; } }
+        #custom-modal:not(.hidden), #fuel-settings-modal:not(.hidden), #magcal-modal:not(.hidden) { animation: _modalRootIn 0.16s ease-out; }
+        #custom-modal:not(.hidden) > div, #fuel-settings-modal:not(.hidden) > div, #magcal-modal:not(.hidden) > div { animation: _modalPanelIn 0.2s ease-out; }
+        /* AERO-VECTOR: the radar card is DOM-nested inside main-grid but owns an
+         INDEPENDENT focus mode (radar-expand-btn). Excluded from Local-Telemetry
+         fullscreen unless it is itself fullscreen — focusing telemetry no longer
+         drags the radar card along for the ride. */
+        #sec-telemetry.section-fullscreen #aero-vector-card:not(.aero-fullscreen) { display: none !important; }
+        /* Position-independent twin: survives future mount-anchor changes. */
+        body:has(#sec-telemetry.section-fullscreen) #aero-vector-card:not(.aero-fullscreen) { display: none !important; }
+    </style>
+</head>
+    <body class="safe-body text-gray-100 font-sans min-h-screen p-2 md:p-6 lg:p-8 selection:bg-brand-teal selection:text-black flex flex-col gap-4 max-w-7xl mx-auto no-select">
+
+    <header class="flex items-center justify-between gap-3 py-2 px-2 border-b-4 border-surface-800">
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white flex items-center gap-2 sm:gap-3">
+                <i class="fa-solid fa-satellite-dish text-brand-teal text-2xl sm:text-3xl"></i>
+            METEONEXUS <span class="font-bold text-gray-400 tracking-widest text-sm hidden sm:inline">HUD</span>
+            <span class="text-[10px] font-mono font-bold text-surface-400 tracking-widest ml-1 opacity-80 hover:opacity-100 transition-opacity" title="Deployed version" data-version-badge></span>
+        </h1>
+
+        <div class="flex items-center gap-2">
+            <button id="pwa-install-btn" aria-label="Install App" class="hidden tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 items-center gap-2 rounded-xl border-4 border-brand-blue/40 bg-brand-blue/10 text-brand-blue text-xs md:text-sm font-bold tracking-widest hover:bg-brand-blue hover:text-white transition-all shadow-sm">
+                <i class="fa-solid fa-cloud-arrow-down animate-bounce"></i><span class="hidden md:block">INSTALL</span>
+            </button>
+            <button onclick="purgeSystem()" aria-label="Purge System Storage" class="tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 flex items-center gap-2 rounded-xl border-4 border-brand-red/40 bg-brand-red/10 text-brand-red text-xs md:text-sm font-bold tracking-widest hover:bg-brand-red hover:text-white transition-all shadow-sm select-none" title="Purge caches and storage + retry GPS (confirm)">
+                <i class="fa-solid fa-skull"></i><span class="hidden md:block">PURGE</span>
+            </button>
+            <button id="audio-btn" onclick="toggleAudio()" aria-label="Toggle Sonar" class="tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 flex items-center gap-2 rounded-xl border-4 border-surface-700 bg-surface-900 text-surface-400 hover:text-white hover:bg-surface-700 transition-all" title="Sonar audio alerts">
+                <i class="fa-solid fa-volume-xmark text-xl" id="audio-icon"></i>
+                <span id="audio-text" class="hidden sm:block">SONAR OFF</span>
+            </button>
+        </div>
+</header>
+
+<!-- 1.15.0: the primary content landmark (axe landmark-one-main + region).
+display:contents keeps the sections participating in the body flex exactly
+as before — DOM containment, not layout, is what satisfies the landmark
+rules. The nested #main-grid stays a plain div: it is an inner U2-MERGE
+grid inside #sec-telemetry, not the page landmark. -->
+<!-- Modern Web Guidance (accessibility §1 skip links): one link to bypass the
+     full-page telemetry UI; the .visually-hidden utility (added with this)
+     keeps it out of the visual layout. -->
+<a href="#app-main" class="visually-hidden" id="skip-to-main">Skip to main content</a>
+<main id="app-main" class="contents">
+<div id="sec-telemetry" class="w-full flex flex-col gap-2 relative transition-all duration-300">
+        <div onclick="toggleFocus('sec-telemetry')" class="flex justify-center -mb-1 cursor-pointer" title="Tap to expand diagnostics"><div id="focus-drag-handle" class="w-10 h-1 bg-surface-600 rounded-full hover:bg-brand-teal transition-colors"></div></div>
+        <div class="flex justify-between items-center px-2">
+                <span class="text-sm font-bold text-brand-teal uppercase tracking-widest"><i class="fa-solid fa-microchip mr-2"></i> Environment Processing</span>
+            <button onclick="toggleFocus('sec-telemetry')" aria-label="Focus Telemetry" class="tap-48 w-11 h-11 flex items-center justify-center text-brand-teal hover:text-white transition-colors"><i class="fa-solid fa-expand text-lg" id="icon-sec-telemetry"></i></button>
+        </div>
+        <div id="main-grid" class="grid grid-cols-1 gap-4">
+
+            <!-- U2-MERGE: status + telemetry cards unified. Density-by-mode:
+                 diagnostic rows (node strip, per-model table, spread/regime) are
+                 .focus-only — revealed by sec-telemetry.section-fullscreen.
+                 ALL element ids preserved; render JS untouched except labels. -->
+            <div id="main-status-card" class="hud-card col-span-1 rounded-2xl p-4 md:p-6 border-4 border-surface-800 bg-surface-900 relative overflow-hidden">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6">
+
+                    <!-- STATUS COLUMN -->
+                    <div class="md:col-span-4 flex flex-col items-center justify-center text-center relative min-h-[180px]">
+                        <div class="absolute top-0 left-0">
+                            <span class="text-[10px] font-black text-brand-teal tracking-[0.3em] uppercase opacity-80">Local Telemetry</span>
+                        </div>
+                        <div class="absolute top-0 right-0 text-right">
+                            <div id="location-badge" class="text-sm font-bold text-gray-300 flex items-center gap-1.5 justify-end uppercase tracking-widest">
+                                <i class="fa-solid fa-circle-notch fa-spin"></i> LOCATING
+                            </div>
+                            <div class="text-[10px] font-mono font-bold text-gray-400 mt-1 flex items-center gap-1 justify-end uppercase tracking-widest">
+                                <i class="fa-regular fa-clock text-brand-blue opacity-80"></i>
+                                <span id="local-time-text">--:--:--</span>
+                            </div>
+                            <div id="tracking-progress-bar" class="fixed md:absolute top-0 md:top-auto left-0 right-0 md:left-auto md:right-auto md:w-full h-2 md:h-1 bg-surface-800 md:rounded-full mt-0 md:mt-2 overflow-hidden hidden z-50 md:z-auto pointer-events-none overlay-safe" style="contain:layout"><div id="tracking-progress-fill" class="h-full bg-brand-teal will-change-transform" style="width:0%; will-change:width; contain:layout; transition:none"></div></div>
+                        </div>
+
+                        <i id="status-icon" class="text-6xl md:text-7xl mb-2 fa-solid fa-circle-notch fa-spin text-gray-400"></i>
+                        <span id="status-text" class="text-3xl md:text-4xl font-black tracking-tight text-gray-400 uppercase">WAITING</span>
+                        <div id="weather-desc" class="mt-2 text-gray-300 font-mono text-xs md:text-sm font-bold bg-black/50 px-4 py-1.5 rounded-xl border-2 border-surface-700 uppercase max-w-[95%] leading-relaxed">AWAITING SATELLITE</div>
+                        <div id="code-agreement-badge" class="mt-1 text-[10px] font-mono font-bold text-gray-400 uppercase tracking-widest"></div>
+                    </div>
+
+                    <!-- DATA COLUMN -->
+                    <div class="md:col-span-8 flex flex-col justify-around gap-4 md:border-l-2 md:border-surface-800 md:pl-6">
+
+                        <div class="flex justify-between items-end border-b-2 border-surface-800 pb-4">
+                            <div>
+                                <span class="metric-label text-sm font-bold text-gray-400 uppercase tracking-widest block mb-1">Temperature</span>
+                                <div class="flex items-baseline gap-3">
+                                    <div id="metric-temp" class="metric-value is-placeholder font-mono text-5xl md:text-6xl font-black text-white leading-none">--</div>
+                                    <div class="text-sm font-bold text-gray-400 uppercase">Feels <span id="metric-feels" class="is-placeholder text-gray-300">--</span></div>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <span class="metric-label text-sm font-bold text-brand-teal uppercase tracking-widest block mb-1">Rain Consensus
+                                    <span id="low-conf-dot" class="hidden align-middle ml-1 w-2 h-2 rounded-full bg-brand-warning animate-pulse shadow-[0_0_8px_rgba(245,158,11,0.7)]" title="Low confidence — global nodes offline"></span>
+                                </span>
+                                <div id="metric-agree" class="metric-value is-placeholder font-mono text-4xl md:text-5xl font-black text-brand-teal leading-none">--</div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-end border-b-2 border-surface-800 pb-4">
+                            <div>
+                                <span class="metric-label text-sm font-bold text-gray-400 uppercase tracking-widest block mb-1">Wind & Humidity</span>
+                                <div class="flex items-baseline gap-5">
+                                    <div class="flex flex-col items-start">
+                                        <div class="flex items-baseline gap-1">
+                                            <span id="metric-wind-speed" class="metric-value is-placeholder font-mono text-3xl md:text-4xl font-black text-white leading-none">--</span>
+                                            <span class="text-xs font-bold text-gray-400 uppercase">km/h</span>
+                                        </div>
+                                        <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Wind</span>
+                                    </div>
+                                    <div class="flex flex-col items-start">
+                                        <div id="metric-hum" class="metric-value is-placeholder font-mono text-2xl md:text-3xl font-black text-brand-blue leading-none">--</div>
+                                        <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Humidity</span>
+                                    </div>
+                                </div>
+                                <div id="metric-wind-dir" class="text-sm font-bold text-brand-blue mt-2 flex items-center gap-2 uppercase tracking-widest">--</div>
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
+                                    <span id="metric-pressure" class="text-[10px] font-mono font-bold text-gray-400 uppercase tracking-widest">-- hPa</span>
+                                    <span class="text-gray-400 text-[10px]">|</span>
+                                    <span id="metric-visibility" class="text-[10px] font-mono font-bold text-gray-400 uppercase tracking-widest">-- km</span>
+                                    <span class="text-gray-400 text-[10px]">|</span>
+                                    <span id="metric-aq" class="text-[10px] font-mono font-bold text-gray-400 uppercase tracking-widest" title="Air quality">-- AQI</span>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <span class="metric-label text-sm font-bold text-gray-400 uppercase tracking-widest block mb-1">Max UV</span>
+                                <div id="metric-uv-val" class="metric-value is-placeholder font-mono text-3xl md:text-4xl font-black text-brand-warning leading-none">--</div>
+                                <div id="metric-uv-band" class="is-placeholder text-[9px] font-bold text-gray-400 uppercase tracking-widest">--</div>
+                                <div id="metric-uv-time" class="is-placeholder text-sm font-bold text-gray-400 mt-2 uppercase tracking-widest">--</div>
+                            </div>
+                        </div>
+
+                        <div id="sec-sea" class="hidden justify-between items-end border-b-2 border-surface-800 pb-4">
+                            <div>
+                                <span class="text-sm font-bold text-brand-blue uppercase tracking-widest block mb-1"><i class="fa-solid fa-water mr-2"></i>Sea State</span>
+                                <div id="metric-sea" class="font-mono text-sm md:text-base font-bold text-gray-200">--</div>
+                            </div>
+                        </div>
+
+                        <!-- FOCUS-ONLY: diagnostics revealed in fullscreen -->
+                        <div class="focus-only flex-col gap-4">
+                            <!-- 1.14.0 VERDICT BASIS (user-directed): the glance
+                                 desc is now a confident one-line verdict; the
+                                 full reasoning — which sources triggered the
+                                 headline, the station observation, the
+                                 tie-break/suppression notes — lives HERE in
+                                 the analysis surface, not under the driver's
+                                 glance. -->
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <div class="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">Verdict Basis</div>
+                                    <span class="text-[8px] text-gray-400 uppercase tracking-widest">why the headline says what it says</span>
+                                </div>
+                                <div id="focus-verdict-basis" class="hidden text-[10px] font-mono text-gray-400 uppercase tracking-widest"></div>
+                            </div>
+
+                            <div class="flex flex-wrap justify-between items-center gap-2">
+                                <span class="text-sm font-bold text-gray-400 uppercase tracking-widest">Global Node Health</span>
+                                <span id="metric-temp-spread" class="text-[10px] font-mono font-bold uppercase tracking-widest text-gray-400"></span>
+                            </div>
+                            <div class="flex flex-wrap gap-2 md:gap-3 font-mono text-xs md:text-sm w-full">
+                                <div id="stat-eu" class="font-bold px-2 py-0.5 bg-surface-800 rounded border border-surface-700 flex-1 md:flex-none text-center">EU</div>
+                                <div id="stat-us" class="font-bold px-2 py-0.5 bg-surface-800 rounded border border-surface-700 flex-1 md:flex-none text-center">US</div>
+                                <div id="stat-de" class="font-bold px-2 py-0.5 bg-surface-800 rounded border border-surface-700 flex-1 md:flex-none text-center">DE</div>
+                                <div id="stat-jp" class="font-bold px-2 py-0.5 bg-surface-800 rounded border border-surface-700 flex-1 md:flex-none text-center">JP</div>
+                                <div id="stat-ca" class="font-bold px-2 py-0.5 bg-surface-800 rounded border border-surface-700 flex-1 md:flex-none text-center">CA</div>
+                            </div>
+
+                            <div>
+                                <div class="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] mb-2">Model Matrix · Current Hour <span class="text-[8px] font-bold text-gray-400 tracking-widest">· wind km/h</span></div>
+                                <div id="focus-model-table" class="font-mono text-[10px] md:text-xs"></div>
+                            </div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <div class="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">6H Rain Outlook</div>
+                                    <span id="focus-incoming" class="hidden text-[9px] font-black text-brand-warning uppercase tracking-widest"><i class="fa-solid fa-bolt mr-1"></i>Incoming 1-3H</span>
+                                </div>
+                                <div id="focus-outlook" class="flex gap-1"></div>
+                                <div id="focus-envelope" class="text-[10px] font-mono text-gray-400 mt-2 uppercase tracking-widest"></div>
+                            </div>
+
+                            <div>
+                                <div class="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] mb-2">Atmospheric Telemetry Plot · 24H</div>
+                                <div class="chart-wrapper w-full relative h-[300px] md:h-[360px]">
+                                    <canvas id="mainChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="sec-map" class="w-full bg-surface-900 border-4 border-surface-800 rounded-2xl p-4 md:p-6 flex flex-col mt-2 transition-all duration-300">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 w-full">
+            <div class="flex flex-row flex-wrap items-center gap-2">
+                <span id="gps-acc-ui" class="text-xs md:text-sm font-bold uppercase tracking-widest text-gray-400 whitespace-nowrap bg-surface-800 px-2 py-1 md:px-3 md:py-1.5 rounded-lg border-2 border-surface-700"><i class="fa-solid fa-crosshairs text-brand-teal"></i> <span id="gps-acc-text">Tracking</span></span>
+                <span id="route-status" class="text-xs md:text-sm font-bold text-gray-400 uppercase tracking-widest bg-surface-800 px-2 py-1 md:px-3 md:py-1.5 rounded-lg border-2 border-surface-700 whitespace-nowrap">STANDBY</span>
+            </div>
+            <div class="grid grid-cols-6 justify-items-center gap-2 sm:flex sm:flex-row sm:items-center shrink-0">
+                    <button id="fuel-trigger-btn" aria-label="Trigger Pit Stop Search" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-brand-orange text-brand-orange font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-all hover:scale-[1.03] active:scale-[0.97] hover:shadow-[0_0_15px_rgba(245,158,11,0.4)] flex items-center gap-0 sm:gap-2 shadow-[0_0_10px_rgba(245,158,11,0.2)] will-change-transform">
+                    <i class="fa-solid fa-gas-pump text-base sm:text-sm"></i> <span class="hidden sm:inline">Pit Stop</span>
+                </button>
+                <button onclick="window.openFuelSettings()" aria-label="Fuel Settings" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-gray-400 hover:text-white font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm transition-all shadow-sm flex items-center justify-center">
+                    <i class="fa-solid fa-gear text-base sm:text-sm"></i>
+                </button>
+                <button id="gmaps-paste-btn" onclick="handlePasteAndLoad()" aria-label="Paste Location Link" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-brand-teal font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-all flex items-center gap-0 sm:gap-2 shadow-sm">
+                    <i class="fa-solid fa-bolt text-base sm:text-sm"></i> <span class="hidden sm:inline">Paste Target</span>
+                </button>
+                <div class="relative col-span-5 order-first sm:order-none sm:col-span-1 flex items-center gap-2 w-full sm:w-auto">
+                    <input id="geo-search-input" onkeydown="if(event.key==='Enter'){event.preventDefault();handleGeoSearch();}" placeholder="Search place..." aria-label="Search place by name" class="tap-48 bg-surface-800 border-2 border-surface-700 rounded-xl sm:rounded-lg px-3 text-base md:text-sm font-bold text-white placeholder-gray-400 flex-1 min-w-0 sm:flex-none sm:w-44 focus:border-brand-teal" />
+                    <button id="geo-search-btn" onclick="handleGeoSearch()" aria-label="Search place" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-brand-teal font-bold w-11 h-11 flex items-center justify-center rounded-xl text-xs md:text-sm transition-all shadow-sm shrink-0">
+                        <i class="fa-solid fa-magnifying-glass text-base sm:text-sm"></i>
+                    </button>
+                    <div id="geo-search-results" class="hidden absolute top-full mt-1 left-0 right-0 sm:right-auto sm:min-w-[12rem] sm:max-w-[80vw] max-h-56 overflow-y-auto bg-surface-900 border-2 border-surface-700 rounded-xl shadow-xl z-[1001]"></div>
+                </div>
+                <button id="nav-clear-btn" onclick="resetToAuto()" aria-label="Clear Route" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-white font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-all flex items-center gap-0 sm:gap-2 shadow-sm">
+                    <i class="fa-solid fa-xmark text-base sm:text-sm"></i> <span class="hidden sm:inline">Clear</span>
+                </button>
+                <button id="native-nav-btn" aria-label="External Navigation" class="tap-48 hidden text-xs md:text-sm font-bold bg-brand-blue/20 border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg transition-all uppercase tracking-widest shadow-sm flex items-center gap-0 sm:gap-2">
+                    <i class="fa-solid fa-diamond-turn-right text-base sm:text-sm"></i> <span class="hidden sm:inline">Nav</span>
+                </button>
+                <button onclick="toggleFocus('sec-map')" aria-label="Focus Map" class="tap-48 w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:p-2 bg-surface-800 border-2 border-surface-700 rounded-xl sm:rounded-lg flex items-center justify-center text-brand-teal hover:text-white transition-colors">
+                    <i class="fa-solid fa-expand text-base" id="icon-sec-map"></i>
+                </button>
+            </div>
+        </div>
+        
+        <div class="map-wrapper w-full relative h-[450px] md:h-[600px] rounded-xl border-4 border-surface-700 z-0 bg-[#111111] overflow-hidden">
+            <div id="hud-map" class="absolute top-[-25%] left-[-25%] w-[150%] h-[150%] origin-center"></div>
+            
+            <div class="absolute top-4 left-4 z-[1000] flex flex-wrap gap-2 pointer-events-none max-w-[60%] overlay-safe">
+                <div class="bg-surface-900/90 border border-surface-700 px-3 py-1.5 rounded-lg flex items-center gap-2 shadow-lg backdrop-blur-md pointer-events-auto">
+                    <i class="fa-solid fa-gauge-high text-brand-teal text-sm"></i>
+                    <div class="flex items-baseline gap-1">
+                        <span id="live-speed" class="font-mono text-xl font-black text-white leading-none">000</span>
+                        <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-none">km/h</span>
+                    </div>
+                    <div class="h-4 w-px bg-surface-700 mx-1"></div>
+                    <div class="flex items-center gap-1" title="Session Max Speed">
+                        <span class="text-[9px] font-bold text-brand-orange uppercase">Max</span>
+                        <span id="max-speed" class="font-mono text-sm font-black text-brand-orange leading-none">000</span>
+                    </div>
+                </div>
+                <div class="bg-surface-900/90 border border-surface-700 px-3 py-1.5 rounded-lg flex items-center gap-2 shadow-lg backdrop-blur-md pointer-events-auto">
+                    <i id="live-compass-icon" class="fa-solid fa-location-arrow text-brand-blue text-sm"></i>
+                    <div class="flex items-baseline gap-1">
+                        <span id="live-heading-txt" class="font-mono text-base font-black text-white leading-none">N</span>
+                        <span id="live-heading-deg" class="text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-none">000°</span>
+                    </div>
+                </div>
+            </div>
+            <div id="tracking-eta-bar" aria-live="polite" aria-atomic="true" class="fixed md:absolute top-2 md:top-4 left-2 right-2 md:left-auto md:right-4 z-[1000] hidden bg-surface-900/95 border border-brand-teal/50 px-4 md:px-3 py-2.5 md:py-1.5 rounded-xl md:rounded-lg shadow-xl backdrop-blur-md pointer-events-none flex items-center justify-between md:justify-start gap-2 md:gap-3 text-xs md:text-[10px] font-mono font-bold uppercase tracking-widest overlay-safe">
+                <span id="tracking-eta-next" class="text-brand-teal">NEXT --</span>
+                <span class="text-surface-600">|</span>
+                <span id="tracking-eta-eta" class="text-white">ETA --:--</span>
+                <span class="text-surface-600">|</span>
+                <span id="tracking-eta-dist" class="text-gray-300">-- KM</span>
+                <!-- 1.16.8: route progress ON THE DRIVING SURFACE. The
+                     telemetry-card tape (#tracking-progress-bar) scrolls
+                     off-screen while navigating (measured 390x844: the map
+                     never rises above y≈355, card header above it), so the
+                     always-visible fixed bar carries the same keyed value as
+                     a 3px bottom edge — one value, one writer, no drift.
+                     Geometry pinned in inline style (no new utilities, the
+                     1.9.0 tailwind-skew doctrine). -->
+                <div id="tracking-eta-prog" class="absolute left-2 right-2 bottom-0 overflow-hidden hidden" style="height:3px"><div id="tracking-eta-prog-fill" class="h-full bg-brand-teal" style="width:0%; will-change:width; contain:layout; transition:none"></div></div>
+            </div>
+            <div id="tracking-recenter-chip" class="absolute top-16 md:top-20 left-1/2 -translate-x-1/2 z-[1000] hidden bg-brand-warning/90 text-black px-4 md:px-3 py-2 md:py-1 rounded-full text-xs md:text-[10px] font-black uppercase tracking-widest shadow-lg pointer-events-auto flex items-center gap-2">
+                <i class="fa-solid fa-location-crosshairs animate-pulse"></i>
+                <span id="tracking-recenter-text">RECENTER IN 5s</span>
+                <button onclick="window.recenterNow && window.recenterNow()" class="ml-2 bg-black/20 px-4 py-2 rounded-full text-xs tap-48">NOW</button>
+            </div>
+
+            <!-- Quick-glance summary strip — single condensed line for driving mode.
+                 Surfaces the 4 highest-impact telemetry fields (rain, wind, visibility,
+                 temperature) in one read so the driver doesn't scan the card stack.
+                 Driven by the 60fps Aero HUD loop via __METEO_CORE_STATE.
+
+                 Responsive: top-center on md+ where there's room beside the left pills;
+                 bottom-narrow on portrait where top-left and top-center overlap.
+                 Position switched by @media (max-width: 767px) in the CSS block;
+                 the portrait bottom offset (8.5rem) clears the bottom-right
+                 tactical/magcal button stack (~124px tall) so the full-width
+                 strip never slides behind the buttons.
+
+                 Layout: the inner chip uses flex-wrap so on portrait phones the
+                 5 fields + 4 separators wrap onto a second row instead of being
+                 clipped by overflow-hidden (the previous single-line + nowrap combo
+                 cut the | separators mid-glyph on 360-414px viewports when actual
+                 content like "RAIN 0.5mm" / "VIS 10.0km" pushed the natural line
+                 width past the available space). On md+ where there's room the
+                 flex-wrap degrades to a single line — same look as before.
+
+                 Class choice: only utilities present in the precompiled
+                 tailwind.min.css are used here (flex-wrap, gap-*, text-[9px], etc.).
+                 The portrait-specific separator hiding is driven by the
+                 @media (max-width: 767px) block in the inline CSS, NOT by
+                 `hidden md:inline`-style Tailwind variant utilities, because the
+                 precompiled Tailwind v4 build doesn't ship every variant (per
+                 HISTORY.md v1.3.x portrait-overlap fixup note). -->
+            <div id="hud-glance-strip" class="absolute z-[1000] pointer-events-none hidden
+                        top-4 left-1/2 -translate-x-1/2 max-w-[90%] md:max-w-[60%]">
+                <div id="hud-glance-strip-inner" class="bg-surface-900/90 border border-surface-700 px-2 md:px-3 py-1 rounded-lg shadow-lg backdrop-blur-md
+                            flex flex-wrap items-center justify-center gap-1 md:gap-3
+                            text-[9px] md:text-sm font-mono font-bold">
+                    <span id="hud-glance-rain" class="text-gray-400 transition-colors">RAIN --</span>
+                    <span class="hud-glance-sep text-surface-600">|</span>
+                    <span id="hud-glance-wind" class="text-brand-blue">WIND --</span>
+                    <span class="hud-glance-sep text-surface-600">|</span>
+                    <span id="hud-glance-vis" class="text-gray-300">VIS --</span>
+                    <span class="hud-glance-sep text-surface-600">|</span>
+                    <span id="hud-glance-temp" class="text-brand-orange">--&deg;C</span>
+                    <span class="hud-glance-sep text-surface-600">|</span>
+                    <span id="hud-glance-trend" class="text-brand-purple">TREND --</span>
+                </div>
+            </div>
+
+            <!-- 1.16.6 (B1): radar intensity legend. The overlay's colors were
+                 unexplained on the map — the mm/h mapping existed only inside
+                 RADAR_CORE_PALETTE as classifier data (grep 'legend' found just
+                 the Chart.js one). Rows are BUILT from that constant at boot so
+                 the legend can never drift from the classifier. Screen-locked
+                 SIBLING of #hud-map (a child would inherit the map rotation
+                 transform — the SCREEN-LOCKED contract); shown only while the
+                 overlay is on. -->
+            <div id="radar-legend" class="absolute bottom-2 left-2 z-[1000] hidden pointer-events-none overlay-safe">
+                <div id="radar-legend-rows" class="bg-surface-900/90 border border-surface-700 rounded-lg px-3 py-1.5 shadow-lg backdrop-blur-md flex flex-col gap-1"></div>
+            </div>
+
+            <div class="absolute bottom-6 right-6 z-[1000] flex flex-col gap-3 items-center pointer-events-auto overlay-safe">
+                <button onclick="toggleTacticalMode()" id="tactical-btn" class="bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono" title="Drive Mode / Map Mode">
+                    <i class="fa-solid fa-compass text-lg md:text-xl"></i>
+                </button>
+                <button onclick="window.radarOverlayToggle && window.radarOverlayToggle()" id="radar-overlay-btn" class="tap-48 bg-surface-800 border-2 border-surface-700 text-gray-400 hover:text-brand-blue hover:border-brand-blue w-11 h-11 rounded-full flex items-center justify-center transition-all shadow-sm" title="Rain Radar Overlay — live precipitation cells on the map (RainViewer)">
+                    <i class="fa-solid fa-cloud-rain text-base md:text-lg"></i>
+                </button>
+                <button onclick="openMagCalModal()" id="magcal-btn" class="tap-48 bg-surface-800 border-2 border-surface-700 text-gray-400 hover:text-brand-purple hover:border-brand-purple w-11 h-11 rounded-full flex items-center justify-center transition-all shadow-sm" title="Calibrate Compass (figure-8 pattern)">
+                    <i class="fa-solid fa-compass text-base md:text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+
+    <div id="sec-intel" class="hidden w-full bg-surface-900 border-4 border-surface-800 rounded-2xl p-4 md:p-6 flex flex-col mt-2 transition-all duration-300 overflow-hidden">
+        <div class="mb-4 flex items-center justify-between">
+            <span class="text-sm font-bold uppercase tracking-widest text-brand-teal"><i class="fa-solid fa-route mr-2"></i> En-Route Intelligence</span>
+            <button onclick="toggleFocus('sec-intel')" aria-label="Focus Intel" class="tap-48 w-11 h-11 flex items-center justify-center text-brand-teal hover:text-white transition-colors"><i class="fa-solid fa-expand text-lg" id="icon-sec-intel"></i></button>
+        </div>
+<div id="timeline-container" class="pb-2 no-select w-full"></div>
+</div>
+</main>
+
+    <!-- U3-PLOT: #sec-plot removed — the Atmospheric Telemetry Plot now lives
+         inside the sec-telemetry focus-only block (single Chart instance,
+         resized on focus open via toggleFocus). -->
+
+    <div id="fuel-settings-modal" role="dialog" aria-modal="true" aria-labelledby="fuel-settings-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+        <div class="bg-surface-900 border-4 border-brand-orange rounded-2xl p-6 max-w-sm w-full shadow-[0_0_30px_rgba(245,158,11,0.3)] max-h-[90vh] overflow-y-auto">
+            <h3 id="fuel-settings-title" class="text-xl font-black text-brand-orange uppercase tracking-widest mb-4"><i class="fa-solid fa-gas-pump"></i> Pit Stop Parameters</h3>
+            <div class="space-y-3 font-mono" id="fuel-modal-accordion">
+                <!-- FUELS SECTION -->
+                <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-brand-orange/50" open>
+                    <summary class="flex items-center justify-between p-3 cursor-pointer select-none list-none hover:bg-surface-700/40 transition-colors">
+                        <span class="flex items-center gap-2 text-sm font-bold text-brand-orange uppercase tracking-widest">
+                            <i class="fa-solid fa-gas-pump"></i> Fuels
+                        </span>
+                        <i class="fa-solid fa-chevron-down text-gray-400 transition-transform group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-3 pb-3 space-y-3 border-t border-surface-700">
+                        <div>
+                            <label for="pref-brand" class="block text-xs text-gray-400 mb-1 uppercase tracking-widest">Target Brand</label>
+                            <select id="pref-brand" class="w-full bg-surface-800 border-2 border-surface-700 rounded-lg p-2 text-sm text-white focus:border-brand-orange outline-none transition-colors"></select>
+                        </div>
+                        <div>
+                            <label for="pref-variant" class="block text-xs text-gray-400 mb-1 uppercase tracking-widest">Variant (Optional)</label>
+                            <select id="pref-variant" class="w-full bg-surface-800 border-2 border-surface-700 rounded-lg p-2 text-sm text-white focus:border-brand-orange outline-none transition-colors"></select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-2">
+                            <!-- 1.16.5 (F4): label is relative — the check mark div is a SIBLING of the sr-only input (peer-checked compiles to :where(.peer):checked~*, sibling-only) and needs a positioned ancestor to land centered in the box, not at the modal corner. Mirrors the amenity template. -->
+                            <label class="relative flex items-center gap-2 cursor-pointer group" id="pref-ev-wrap">
+                                <input type="checkbox" id="pref-ev" class="peer sr-only">
+                                <div class="w-6 h-6 bg-surface-800 rounded border-2 border-surface-600 transition-colors group-hover:border-brand-orange peer-checked:bg-brand-orange peer-checked:border-brand-orange flex items-center justify-center"></div>
+                                <div class="absolute left-1.5 top-1.5 w-3 h-3 bg-black rounded transition-opacity peer-checked:opacity-100 opacity-0"></div>
+                                <span class="text-xs font-bold text-gray-300 uppercase tracking-widest">EV Charging</span>
+                            </label>
+                            <label class="relative flex items-center gap-2 cursor-pointer group" id="pref-h2-wrap">
+                                <input type="checkbox" id="pref-h2" class="peer sr-only">
+                                <div class="w-6 h-6 bg-surface-800 rounded border-2 border-surface-600 transition-colors group-hover:border-brand-orange peer-checked:bg-brand-orange peer-checked:border-brand-orange flex items-center justify-center"></div>
+                                <div class="absolute left-1.5 top-1.5 w-3 h-3 bg-black rounded transition-opacity peer-checked:opacity-100 opacity-0"></div>
+                                <span class="text-xs font-bold text-gray-300 uppercase tracking-widest">Hydrogen</span>
+                            </label>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- AMENITIES SECTION — 1.16.7: section accents unified to the modal
+                     brand (orange). The previous 4-color rainbow (green/blue/purple
+                     headers) carried no semantic mapping inside one orange-branded
+                     panel; per-brand download buttons keep their STATUS colors. -->
+                <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-brand-orange/50">
+                    <summary class="flex items-center justify-between p-3 cursor-pointer select-none list-none hover:bg-surface-700/40 transition-colors">
+                        <span class="flex items-center gap-2 text-sm font-bold text-brand-orange uppercase tracking-widest">
+                            <i class="fa-solid fa-concierge-bell"></i> Amenities
+                        </span>
+                        <i class="fa-solid fa-chevron-down text-gray-400 transition-transform group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-3 pb-3 grid grid-cols-2 gap-2 border-t border-surface-700" id="pref-amenities-list"></div>
+                </details>
+
+                <!-- HOURS SECTION -->
+                <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-brand-orange/50">
+                    <summary class="flex items-center justify-between p-3 cursor-pointer select-none list-none hover:bg-surface-700/40 transition-colors">
+                        <span class="flex items-center gap-2 text-sm font-bold text-brand-orange uppercase tracking-widest">
+                            <i class="fa-solid fa-clock"></i> Hours
+                        </span>
+                        <i class="fa-solid fa-chevron-down text-gray-400 transition-transform group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-3 pb-3 space-y-3 border-t border-surface-700">
+                        <label for="pref-opening-mode" class="block text-xs text-gray-400 mb-1 uppercase tracking-widest">Search Mode</label>
+                        <select id="pref-opening-mode" class="w-full bg-surface-800 border-2 border-surface-700 rounded-lg p-2 text-sm text-white focus:border-brand-orange outline-none transition-colors"></select>
+                    </div>
+                </details>
+
+                <!-- OFFLINE SECTION -->
+                <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-brand-orange/50">
+                    <summary class="flex items-center justify-between p-3 cursor-pointer select-none list-none hover:bg-surface-700/40 transition-colors">
+                        <span class="flex items-center gap-2 text-sm font-bold text-brand-orange uppercase tracking-widest">
+                            <i class="fa-solid fa-download"></i> Offline
+                        </span>
+                        <i class="fa-solid fa-chevron-down text-gray-400 transition-transform group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-3 pb-3 space-y-3 border-t border-surface-700" id="pref-offline-content">
+                        <div class="space-y-2" id="offline-brand-list"></div>
+                        <div class="pt-2">
+                            <button id="download-all-btn" class="w-full bg-brand-orange/20 text-brand-orange hover:bg-brand-orange hover:text-black px-3 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-colors shadow-sm flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-download"></i> Download All Brands
+                            </button>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- ROUTING SECTION -->
+                <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-surface-600/50">
+                    <summary class="flex items-center justify-between p-3 cursor-pointer select-none list-none hover:bg-surface-700/40 transition-colors">
+                        <span class="flex items-center gap-2 text-sm font-bold text-gray-300 uppercase tracking-widest">
+                            <i class="fa-solid fa-route"></i> Routing
+                        </span>
+                        <i class="fa-solid fa-chevron-down text-gray-400 transition-transform group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-3 pb-3 space-y-2 border-t border-surface-700">
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <div class="relative">
+                                <input type="checkbox" id="pref-toll" class="peer sr-only">
+                                <div class="w-10 h-6 bg-surface-800 rounded-full border-2 border-surface-600 transition-colors group-hover:border-brand-orange peer-checked:bg-brand-orange peer-checked:border-brand-orange"></div>
+                                <div class="absolute left-1 top-1 bg-gray-400 w-4 h-4 rounded-full transition-transform peer-checked:translate-x-4 peer-checked:bg-black"></div>
+                            </div>
+                            <span class="text-sm font-bold text-gray-300 uppercase tracking-widest">Avoid Tolls</span>
+                        </label>
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <div class="relative">
+                                <input type="checkbox" id="pref-highway" class="peer sr-only">
+                                <div class="w-10 h-6 bg-surface-800 rounded-full border-2 border-surface-600 transition-colors group-hover:border-brand-orange peer-checked:bg-brand-orange peer-checked:border-brand-orange"></div>
+                                <div class="absolute left-1 top-1 bg-gray-400 w-4 h-4 rounded-full transition-transform peer-checked:translate-x-4 peer-checked:bg-black"></div>
+                            </div>
+                            <span class="text-sm font-bold text-gray-300 uppercase tracking-widest">Avoid Highways</span>
+                        </label>
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <div class="relative">
+                                <input type="checkbox" id="pref-ferry" class="peer sr-only">
+                                <div class="w-10 h-6 bg-surface-800 rounded-full border-2 border-surface-600 transition-colors group-hover:border-brand-orange peer-checked:bg-brand-orange peer-checked:border-brand-orange"></div>
+                                <div class="absolute left-1 top-1 bg-gray-400 w-4 h-4 rounded-full transition-transform peer-checked:translate-x-4 peer-checked:bg-black"></div>
+                            </div>
+                            <span class="text-sm font-bold text-gray-300 uppercase tracking-widest">Avoid Ferries</span>
+                        </label>
+                    </div>
+                </details>
+
+                <!-- OFFICIAL SOURCE -->
+                <div class="flex justify-between items-center bg-surface-800 p-3 rounded-lg border border-surface-600">
+                    <div>
+                        <span class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest">Verify 24/7 & Stock</span>
+                        <span class="block text-xs font-black text-brand-orange uppercase tracking-widest mt-0.5">Official Source</span>
+                    </div>
+                    <button id="btn-official-locator" aria-label="Open Official Locator" class="bg-brand-orange/20 text-brand-orange hover:bg-brand-orange hover:text-black px-3 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-colors shadow-sm flex items-center gap-2">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Open
+                    </button>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3 sm:justify-end mt-6">
+                <button onclick="closeModal('fuel-settings-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Close</button>
+                <button id="save-fuel-btn" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-brand-orange text-black font-black rounded-lg hover:bg-orange-500 transition-colors uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(245,158,11,0.5)]">Save Config</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="custom-modal" role="dialog" aria-modal="true" aria-labelledby="purge-modal-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+        <div class="bg-surface-900 border-4 border-brand-red rounded-2xl p-6 max-w-sm w-full shadow-[0_0_30px_rgba(239,68,68,0.3)]">
+            <h3 id="purge-modal-title" class="text-xl font-black text-brand-red uppercase tracking-widest mb-2"><i class="fa-solid fa-triangle-exclamation"></i> Critical Warning</h3>
+            <p id="purge-confirm-text" class="text-gray-300 font-mono text-sm mb-6">This will completely wipe current session configurations, clear all cached data, and restart the system. Proceed?</p>
+            <p id="purge-gps-hint" class="hidden"></p>
+            <div class="flex flex-col sm:flex-row gap-3 sm:justify-end">
+                <button id="purge-cancel-btn" onclick="closeModal('custom-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Cancel</button>
+                <button id="purge-confirm-btn" onclick="executePurge()" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-brand-red text-black font-black rounded-lg hover:opacity-90 transition-all uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(239,68,68,0.5)]">Purge All</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- N5: map-cache / map-clear confirm modals removed — tile prefetch is
+         automatic on every new route (updateRouteStatus -> downloadMapCache).
+         Manual cache clearing still available via PURGE (wipes all caches). -->
+
+    <!-- MAGNETOMETER CALIBRATION MODAL (8-pattern capture) -->
+    <div id="magcal-modal" role="dialog" aria-modal="true" aria-labelledby="magcal-modal-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+        <div class="bg-surface-900 border-4 border-brand-purple rounded-2xl p-6 max-w-md w-full shadow-[0_0_30px_rgba(168,85,247,0.4)] flex flex-col gap-4">
+            <h3 id="magcal-modal-title" class="text-xl font-black text-brand-purple uppercase tracking-widest mb-1">
+                <i class="fa-solid fa-compass mr-2"></i> Compass Calibration
+            </h3>
+            <p id="magcal-msg" class="text-gray-300 font-mono text-xs leading-relaxed">
+                Draw a figure-8 in the air with your phone. Move slowly — cover all orientations. This captures the magnetometer's hard-iron bias and soft-iron scale.
+            </p>
+
+            <div class="relative w-full h-48 bg-black/40 rounded-xl border-2 border-surface-700 overflow-hidden">
+                <canvas id="magcal-canvas" class="absolute inset-0 w-full h-full"></canvas>
+                <div id="magcal-status" class="absolute top-2 left-2 right-2 flex justify-between items-center gap-2 pointer-events-none">
+                    <span id="magcal-status-text" class="text-[10px] font-mono font-black uppercase tracking-widest text-brand-purple bg-black/60 px-2 py-1 rounded min-w-0 truncate">READY</span>
+                    <span id="magcal-count" class="text-[10px] font-mono font-black uppercase tracking-widest text-gray-400 bg-black/60 px-2 py-1 rounded shrink-0">0 samples</span>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+                <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-gray-400"><span>X axis</span><span id="magcal-x-range">--</span></div>
+                <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-gray-400"><span>Y axis</span><span id="magcal-y-range">--</span></div>
+                <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-gray-400"><span>Z axis</span><span id="magcal-z-range">--</span></div>
+                <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-brand-purple pt-2 border-t border-surface-700"><span>Quality</span><span id="magcal-quality">UNCALIBRATED</span></div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 sm:justify-between mt-2">
+                <button onclick="closeModal('magcal-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Close</button>
+                <div class="flex gap-2">
+                    <button id="magcal-clear-btn" onclick="clearMagCalibration()" class="flex-1 sm:flex-none px-4 py-3 sm:py-2 bg-surface-800 text-brand-red font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Clear</button>
+                    <button id="magcal-go-btn" onclick="startMagCalCapture()" class="flex-1 sm:flex-none px-5 py-3 sm:py-2 bg-brand-purple text-white font-black rounded-lg hover:opacity-90 transition-colors uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(168,85,247,0.5)]">Start</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CORE ENGINE MODULE -->
+    <script type="module">/*__APP_MODULE__*/</script>
+    <footer class="w-full text-center pb-4 mt-2 flex flex-col items-center gap-1">
+        <span class="text-[10px] font-mono font-bold text-surface-400 tracking-widest uppercase opacity-80 hover:opacity-100 transition-opacity" title="MeteoNexus Tactical HUD — deployed version" data-version-badge></span>
+        <span class="text-[10px] font-mono text-gray-400 tracking-widest">Weather data by <a href="https://open-meteo.com" target="_blank" rel="noopener" class="underline hover:text-brand-teal">Open-Meteo.com</a> • CC BY 4.0</span>
+    </footer>
+    <script>
+        (async function hydrateVersion() {
+            const badges = document.querySelectorAll('[data-version-badge]');
+            if (!badges.length) return;
+            try {
+                const res = await fetch('./VERSION', { cache: 'no-cache' });
+                if (!res.ok) throw new Error('VERSION not found');
+                const ver = (await res.text()).trim();
+                if (!ver) return;
+                for (const el of badges) el.textContent = 'v' + ver;
+        } catch {
+            // A "v?" badge is user-facing noise — hide the badge entirely when
+            // the version file can't be loaded (file:// origin, deploy that
+            // forgot VERSION). The header reads clean either way.
+            for (const el of badges) el.style.display = 'none';
+        }
+        })();
+    </script>
+</body>
+</html>
