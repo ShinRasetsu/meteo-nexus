@@ -43,6 +43,13 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 // first route search). The latch collapses concurrent loads of the same brand
 // into one network/disk pass — losers await the winner's promise.
 const _loadInFlight = new Map(); // brandKey -> Promise<raw>
+// Test hook: the memo caches are deliberately module-private; the unit suite
+// patches StationLoader.load per fixture and MUST clear these or a prior
+// fixture's adapted stations leak into the next one (found live 2026-12-05).
+export function _testResetCache() {
+  _stationCache.clear();
+  _loadInFlight.clear();
+}
 // 1.16.10 (rev3e hunt round): purge fence. A "Download All Brands" left
 // in-flight when PURGE starts could resolve AFTER localforage.clear() and
 // re-land the datasets the user asked to delete (the fetch-chain persist
@@ -287,6 +294,78 @@ function parseCaltexAmenities(filterIds, amenityIds) {
 }
 
 // ─── SearchEngine ───
+// ─── Open-now engine (2026-12-05) ───
+// The old filter trusted a coarse status string: Shell "open" was accepted all
+// day, Caltex's mostly-null operating_hours were treated as CLOSED. Neither used
+// the real schedule fields shipped in the JSON. These helpers parse both shapes
+// and are shared by the filter and the popup so they cannot disagree.
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function _parseClock(str) {
+  const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm|mn)?$/i.exec(String(str).trim());
+  if (!m) return null;
+  let h = Number(m[1]);
+  const mer = (m[3] || '').toLowerCase();
+  // 24-hour strings ("21:00") must NOT be folded through %12 — that turned
+  // 21:00 into 09:00 and silently marked evening stations closed.
+  if (mer === 'am') h = h % 12;
+  else if (mer === 'pm') h = (h % 12) + 12;
+  if (mer === 'mn') return 1440;
+  return h * 60 + Number(m[2] || 0);
+}
+function _parseTextIntervals(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (/24\s*(?:hours|\/7)|twenty.four.hour/i.test(t)) return [{ days: null, start: 0, end: 1440 }];
+  const dm = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:\s*-\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun))?\s+/i.exec(t);
+  let days = null, rest = t;
+  if (dm) {
+    const idx = Object.fromEntries(DAY_NAMES.map((d, i) => [d.toLowerCase(), i]));
+    const a = idx[dm[1].toLowerCase()];
+    const b = dm[2] ? idx[dm[2].toLowerCase()] : a;
+    const set = new Set();
+    for (let d = a; ; d = (d + 1) % 7) { set.add(d); if (d === b) break; }
+    days = set;
+    rest = t.slice(dm[0].length);
+  }
+  const clocks = rest.match(/\d{1,2}(?::\d{2})?\s*(?:am|pm|mn)?/gi);
+  if (!clocks || clocks.length < 2) return null;
+  const start = _parseClock(clocks[0]), end = _parseClock(clocks[1]);
+  return (start === null || end === null) ? null : [{ days, start, end }];
+}
+function _shellIntervals(hours) {
+  if (!Array.isArray(hours)) return null;
+  const out = [];
+  for (const block of hours) {
+    const days = new Set((block.days || []).map(d => DAY_NAMES.indexOf(d)).filter(i => i >= 0));
+    for (const pair of (block.hours || [])) {
+      if (!Array.isArray(pair) || pair.length < 2) continue;
+      const start = _parseClock(pair[0]), end = _parseClock(pair[1]);
+      if (start !== null && end !== null) out.push({ days: days.size ? days : null, start, end });
+    }
+  }
+  return out.length ? out : null;
+}
+export function getOpenState(station, brand, now = Date.now()) {
+  if (!station) return { known: false, open: false, label: 'HOURS UNKNOWN' };
+  if (station.is24_7) return { known: true, open: true, label: 'OPEN 24 HOURS' };
+  const hours = station.hours || {};
+  // Some feeds publish 24/7 only in open_status (the adapter normally lifts
+  // it into is24_7; this keeps hand-built/legacy station objects honest).
+  if (hours.openStatus === 'twenty_four_hour') return { known: true, open: true, label: 'OPEN 24 HOURS' };
+  const intervals = brand === 'shell' ? _shellIntervals(hours.forecourt) : _parseTextIntervals(hours.operating);
+  if (!intervals) {
+    if (hours.openStatus === 'open') return { known: true, open: true, label: 'OPEN NOW' };
+    if (hours.openStatus === 'closed') return { known: true, open: false, label: 'CLOSED' };
+    return { known: false, open: false, label: 'HOURS UNKNOWN' };
+  }
+  // Station-local wall time from the feed's tz_offset seconds (UTC-based getUTC*).
+  const d = new Date(now + (Number(hours.tzOffset) || 0) * 1000);
+  const day = d.getUTCDay(), mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const open = intervals.some(iv => (!iv.days || iv.days.has(day)) && mins >= iv.start &&
+                                    (mins < iv.end || iv.end === 1440));
+  return { known: true, open, label: open ? 'OPEN NOW' : 'CLOSED' };
+}
+
 export const SearchEngine = {
   async findNearby({ lat, lon, brand, variant, amenities = [], openingMode = 'all', radiusKm = 20 }) {
     const brandKey = brand.toLowerCase();
@@ -352,17 +431,7 @@ export const SearchEngine = {
     return { stations: results, source: 'local' };
   },
 
-  isOpenNow(station, brand) {
-    if (brand === 'shell') {
-      if (station.hours.openStatus === 'twenty_four_hour') return true;
-      if (station.hours.openStatus === 'open') return true;
-      if (station.hours.openStatus === 'closed') return false;
-      return true;
-    }
-    if (brand === 'caltex') {
-      if (station.is24_7) return true;
-      return !!station.hours.operating;
-    }
-    return true;
+  isOpenNow(station, brand, now) {
+    return getOpenState(station, brand, now).open;
   }
 };

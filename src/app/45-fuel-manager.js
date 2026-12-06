@@ -7,7 +7,10 @@
         const _overpassInFlight = new Map();
         const FuelManager = {
             storageKey: 'meteo_fuel_prefs',
-            memoryConfig: { brand: 'Shell', variant: 'V-Power Racing', avoidTolls: false, avoidHighways: false, avoidFerries: false, amenities: [], openingMode: 'all', useLocalData: true, ev: true, h2: false },
+            // 1.17.0: ev/h2 became HARD filters (user decision). Defaults are
+            // FALSE so a normal search stays broad — with ev:true the default
+            // Shell search collapsed 27 stations to 1 (only EV-capable ones).
+            memoryConfig: { brand: 'Shell', variant: 'V-Power Racing', avoidTolls: false, avoidHighways: false, avoidFerries: false, amenities: [], openingMode: 'all', useLocalData: true, ev: false, h2: false },
             _isInitialized: false,
             getConfig: function() { return this.memoryConfig; },
             loadConfig: async function() {
@@ -51,7 +54,7 @@
                             lon: node.lon,
                             brand: conf.brand,
                             variant: conf.variant,
-                            amenities: conf.amenities || [],
+                            amenities: [...(conf.amenities || []), ...(conf.ev ? ['ev'] : []), ...(conf.h2 ? ['hydrogen'] : [])],
                             openingMode: conf.openingMode || 'all',
                             radiusKm: 3.5
                         }));
@@ -136,7 +139,7 @@
                             lon,
                             brand: conf.brand,
                             variant: conf.variant,
-                            amenities: conf.amenities || [],
+                            amenities: [...(conf.amenities || []), ...(conf.ev ? ['ev'] : []), ...(conf.h2 ? ['hydrogen'] : [])],
                             openingMode: conf.openingMode || 'all',
                             radiusKm: 20
                         });
@@ -183,6 +186,9 @@
                     return;
                 }
                 if (!state.mapObj) return;
+                // 2026-12-05: one cached module import so the popup can use the
+                // SAME open-now engine the filter used — no badge/filter drift.
+                const mod = await getFuelStationsModule();
                 // FIX: double-tap / route-swap race — two overlapping searches
                 // interleaved marker pushes (tap 2 clears, tap 1 resolves late
                 // and pushes stale-config results over tap 2's). Generation
@@ -226,18 +232,37 @@
                         const matchBadgeUI = station.strictFilterActive || station.isExact
                             ? `<span class="text-[9px] bg-brand-success text-black px-2 py-1 rounded font-black uppercase tracking-widest shadow-[0_0_10px_rgba(34,197,94,0.4)]"><i class="fa-solid fa-check-double mr-1"></i> Exact Match</span>`
                             : `<span class="text-[9px] bg-surface-700 text-gray-400 px-2 py-1 rounded font-bold uppercase tracking-widest" title="Specific fuel variant not tagged in OSM database."><i class="fa-solid fa-circle-info mr-1"></i> Brand Match Only</span>`;
-                        // A3: brand feed did not publish hours — say so instead of
-                        // implying confirmed-open (isOpenNow stays optimistic for
-                        // filtering; this badge carries the uncertainty to the UI).
-                        const hoursBadgeUI = station.hoursKnown === false
-                            ? `<div class="mb-2"><span class="text-[9px] bg-brand-warning/15 text-brand-warning border border-brand-warning/40 px-2 py-1 rounded font-bold uppercase tracking-widest"><i class="fa-solid fa-clock mr-1"></i> Hours Unknown</span></div>`
-                            : '';
+                        // 2026-12-05: surface the station data the local JSON
+                        // actually carries — fuels, real hours, amenities,
+                        // address. Everything is sanitized before it reaches
+                        // innerHTML (the feed is third-party content).
+                        const os = mod.getOpenState(station, this.getConfig().brand);
+                        const osLabel = sanitizeHTML(os.label);
+                        const hoursDetail = (!station.is24_7 && station.hours && station.hours.operating)
+                            ? ` <span class="text-gray-400">${sanitizeHTML(String(station.hours.operating).slice(0, 34))}</span>` : '';
+                        const fuelList = Array.isArray(station.fuels) ? station.fuels : [];
+                        const fuelChips = fuelList.slice(0, 4).map(f =>
+                            `<span class="bg-surface-700 px-1 rounded mr-1">${sanitizeHTML(String(f))}</span>`).join('')
+                            + (fuelList.length > 4 ? `<span class="text-gray-400">+${fuelList.length - 4}</span>` : '')
+                            || '<span class="text-gray-400">Not listed</span>';
+                        const amenityNames = Object.entries(station.amenities || {}).filter(([, v]) => v).map(([k]) => k);
+                        const amenityText = amenityNames.length
+                            ? amenityNames.slice(0, 4).map(a => sanitizeHTML(a)).join(' &bull; ')
+                              + (amenityNames.length > 4 ? ` +${amenityNames.length - 4}` : '')
+                            : '<span class="text-gray-400">None listed</span>';
+                        const addressLine = station.address
+                            ? `<div class="truncate" title="${sanitizeHTML(String(station.address))}">${sanitizeHTML(String(station.address))}</div>` : '';
                         popupContent.innerHTML = `
                             <div class="text-center font-sans w-44">
                                 <b class="text-brand-orange text-xs uppercase tracking-widest block mb-1 truncate" title="${sanitizeHTML(station.name)}">${sanitizeHTML(station.name)}</b>
                                 <div class="text-[10px] text-gray-400 font-mono mb-2">${sanitizeHTML(this.getConfig().variant)} &bull; ${sanitizeHTML(Number(station.dist).toFixed(1))}km</div>
+                                <div class="text-left text-[9px] font-mono text-gray-400 mb-2 leading-relaxed space-y-0.5 text-wrap">
+                                    <div><span class="uppercase tracking-widest mr-1">Fuels</span>${fuelChips}</div>
+                                    <div><span class="uppercase tracking-widest mr-1">Hours</span><span class="${os.open ? 'text-brand-success' : 'text-brand-warning'}">${osLabel}</span>${hoursDetail}</div>
+                                    <div><span class="uppercase tracking-widest mr-1">Amenities</span>${amenityText}</div>
+                                    ${addressLine}
+                                </div>
                                 <div class="mb-2">${matchBadgeUI}</div>
-                                ${hoursBadgeUI}
                                 <div class="flex gap-1.5 mb-2 w-full">
                                     <button aria-label="Official Source Verification" class="verify-official-btn bg-surface-700 text-gray-300 font-bold text-[9px] py-3 rounded uppercase tracking-widest flex-1 hover:bg-surface-600 transition-colors border border-surface-600"><i class="fa-solid fa-globe text-brand-orange mb-0.5 block text-xs"></i>Official</button>
                                     <button aria-label="Google Maps Verification" class="verify-gmaps-btn bg-surface-700 text-gray-300 font-bold text-[9px] py-3 rounded uppercase tracking-widest flex-1 hover:bg-surface-600 transition-colors border border-surface-600"><i class="fa-solid fa-map-location-dot text-brand-blue mb-0.5 block text-xs"></i>GMaps</button>

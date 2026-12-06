@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BrandAdapters, StationLoader, SearchEngine } from '../../fuel-stations.js';
+import { BrandAdapters, StationLoader, SearchEngine, getOpenState, _testResetCache } from '../../fuel-stations.js';
 
 // ---------- BrandAdapters.shell ----------
 
@@ -122,17 +122,47 @@ test('generic adapter defaults all amenities false and never 24-7', () => {
 
 // ---------- SearchEngine.isOpenNow ----------
 
-test('isOpenNow honours per-brand status semantics', () => {
+test('isOpenNow honours per-brand status semantics (no schedule -> status fallback)', () => {
   const shell = (status, is24 = false) => ({ hours: { openStatus: status }, is24_7: is24 });
   assert.equal(SearchEngine.isOpenNow(shell('open'), 'shell'), true);
   assert.equal(SearchEngine.isOpenNow(shell('closed'), 'shell'), false);
   assert.equal(SearchEngine.isOpenNow(shell('twenty_four_hour'), 'shell'), true);
-  assert.equal(SearchEngine.isOpenNow(shell('unknown-status'), 'shell'), true); // unknown -> optimistic
+  // 2026-12-05 §1.6 revision: unknown hours are EXCLUDED from Open Now rather
+  // than optimistically counted as open — the user asked that only stations
+  // actually open be displayed.
+  assert.equal(SearchEngine.isOpenNow(shell('unknown-status'), 'shell'), false);
   const caltex = (is24, operating) => ({ is24_7: is24, hours: { operating } });
   assert.equal(SearchEngine.isOpenNow(caltex(true, null), 'caltex'), true);
   assert.equal(SearchEngine.isOpenNow(caltex(false, '06:00-22:00'), 'caltex'), true);
   assert.equal(SearchEngine.isOpenNow(caltex(false, null), 'caltex'), false);
-  assert.equal(SearchEngine.isOpenNow({}, 'otherbrand'), true);
+  assert.equal(SearchEngine.isOpenNow({}, 'otherbrand'), false);
+});
+
+// ---------- getOpenState: real schedule parsing ----------
+
+test('getOpenState parses Shell day/hour schedule in station-local time', () => {
+  const st = {
+    is24_7: false,
+    hours: {
+      forecourt: [{ days: ['Mon', 'Fri'], hours: [['06:00', '21:00']] }],
+      openStatus: 'unknown', tzOffset: 0
+    }
+  };
+  const inside = Date.UTC(2026, 11, 7, 10, 0);  // Monday 10:00
+  const outside = Date.UTC(2026, 11, 7, 22, 0); // Monday 22:00
+  const weekend = Date.UTC(2026, 11, 12, 10, 0);// Saturday 10:00
+  assert.deepEqual(getOpenState(st, 'shell', inside), { known: true, open: true, label: 'OPEN NOW' });
+  assert.equal(getOpenState(st, 'shell', outside).open, false);
+  assert.equal(getOpenState(st, 'shell', weekend).open, false);
+});
+
+test('getOpenState parses Caltex text hours and 24-hour variants', () => {
+  const st = { is24_7: false, hours: { operating: '6:00AM – 8:00PM', openStatus: 'unknown' } };
+  assert.equal(getOpenState(st, 'caltex', Date.UTC(2026, 11, 7, 10, 0)).open, true);
+  assert.equal(getOpenState(st, 'caltex', Date.UTC(2026, 11, 7, 21, 0)).open, false);
+  assert.equal(getOpenState({ is24_7: false, hours: { operating: '24 hours' } }, 'caltex', Date.UTC(2026, 11, 7, 3, 0)).open, true);
+  assert.equal(getOpenState({ is24_7: false, hours: { operating: 'Mon-Sat 8am - 5pm', tzOffset: 0 } }, 'caltex', Date.UTC(2026, 11, 7, 12, 0)).open, true);
+  assert.deepEqual(getOpenState({ is24_7: false, hours: {} }, 'caltex', Date.now()), { known: false, open: false, label: 'HOURS UNKNOWN' });
 });
 
 // ---------- findNearby (integration, loader patched) ----------
@@ -146,8 +176,24 @@ function rawStation(id, dLat, dLon = 0, overrides = {}) {
 async function withLoader(raw, fn) {
   const original = StationLoader.load;
   StationLoader.load = async () => raw;
-  try { return await fn(); } finally { StationLoader.load = original; }
+  _testResetCache();
+  try { return await fn(); } finally { StationLoader.load = original; _testResetCache(); }
 }
+
+test('findNearby: EV/H2 are hard filters when the config lists them', async () => {
+  const raw = [
+    { id: 'ev-yes', name: 'G', lat: CENTER.lat + 0.001, lng: CENTER.lon,
+      ev_charging: 'y', fuel_pricing: { prices: { fuelsave_95: 1 } } },
+    { id: 'ev-no', name: 'H', lat: CENTER.lat + 0.002, lng: CENTER.lon,
+      fuel_pricing: { prices: { fuelsave_95: 1 } } }
+  ];
+  await withLoader(raw, async () => {
+    // 1.17.0 (user decision): config.ev/h2 join the amenity list as hard
+    // filters — defaults are false so an ordinary search stays broad.
+    const res = await SearchEngine.findNearby({ ...CENTER, brand: 'shell', amenities: ['ev'] });
+    assert.deepEqual(res.stations.map(s => s.id), ['ev-yes']);
+  });
+});
 
 test('findNearby: radius filter, distance sort, and dist reporting', async () => {
   await withLoader([
@@ -197,14 +243,14 @@ test('findNearby: full shell funnel — coords, variant, amenities, hours filter
       ['ok-all', 'wrong-variant', 'no-shop', 'closed', 'always-open']);
 
     // (b) variant + amenity + open_now funnel narrows to the fully-equipped
-    // open hit AND the round-the-clock hit (unknown status stays optimistic)
+    // open hit AND the round-the-clock hit (status-based fallback)
     const filtered = await SearchEngine.findNearby({
       ...CENTER, brand: 'shell', variant: 'FuelSave Gasoline',
       amenities: ['shop', 'toilet'], openingMode: 'open_now'
     });
     assert.deepEqual(filtered.stations.map(s => s.id), ['ok-all', 'always-open']);
 
-    // (c) open_now drops explicit 'closed' status; unknown stays optimistic
+    // (c) open_now drops explicit 'closed' status; 24h kept
     const openNow = await SearchEngine.findNearby({ ...CENTER, brand: 'shell', openingMode: 'open_now' });
     assert.equal(openNow.stations.some(s => s.id === 'closed'), false);
     assert.equal(openNow.stations.some(s => s.id === 'always-open'), true);

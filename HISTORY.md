@@ -118,6 +118,46 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.0 — 2026-12-06 (minor: station data used to its full potential — real hours, fuel/amenity/EV/H2 detail, honest Open Now)
+
+### Bump rationale
+
+Minor bump 1.16.11 → 1.17.0, user-directed: *"stations are not being utilized … each station should display its details, fuel type available, time of open or close, when the user searches open now only open stations should be displayed, the user must be able to search based on amenities etc — our pitstop parameters are not utilizing the stations.json to its full potential."* New user-facing capability on the Pit Stop surface → minor per §9.2. `sw.js` `APP_CACHE` **v38 → v39** (v38 is already deployed). No commit made — §1.2.
+
+### What was underutilized (evidence-first findings)
+
+- **Popup showed 3 fields.** Only name, requested variant + distance, and a match badge. The JSON carries `fuels`, structured/text hours, amenities and address — none displayed.
+- **Open Now trusted a coarse status string.** Shell `open_status: 'open'` was accepted at any hour; the structured `forecourt_opening_hours` day/hour schedule was ignored. Caltex `operating_hours` is null in 582/731 rows, so `!!operating` treated most Caltex stations as CLOSED — the filter was effectively broken for that brand.
+- **EV/H2 toggles were dead config.** `config.ev/h2` existed but was never passed into `findNearby`.
+
+### Changes
+
+- **`fuel-stations.js` — an open-now engine both the filter and popup share** (`getOpenState(station, brand, now)`, exported): parses Shell's `forecourt_opening_hours` day/hour arrays in STATION-LOCAL time (`tz_offset` seconds), and Caltex's free-text hours (`6:00AM – 8:00PM`, `Mon-Sat 8am - 5pm`, `24 hours`, `24/7`). Falls back to `open_status` when no schedule parses. During dev the live probe caught a clock bug — `21:00` was folded through `%12` into `09:00`, silently marking evening stations closed — fixed before ship.
+- **§1.6 conscious revision (semantics, not weakening):** unknown hours are now **EXCLUDED** from Open Now instead of optimistically counted as open. The user's requirement is explicit — only stations actually open. `isOpenNow` delegates to `getOpenState` so filter and display cannot disagree.
+- **`src/app/45-fuel-manager.js` — the popup now shows the station data:** FUELS chips (first 4 + "+N"), an HOURS line (green OPEN NOW / amber CLOSED or HOURS UNKNOWN + the schedule text), AMENITIES (booleans that are true), and the address. Everything is `sanitizeHTML`-ed before it reaches `innerHTML` (third-party feed). `triggerIntercept` imports the module once (cached) and uses the SAME engine for the badge as the filter used for filtering.
+- **EV/H2 became HARD filters (user decision):** `config.ev/h2` join the amenities list. Defaults flipped to **false** — with `ev: true` the default Shell search collapsed 27 stations to 1 (only EV-capable ones), so a normal search must stay broad; ticking EV/H2 in the modal now means "only stations with EV/hydrogen".
+- **Tests:** 2 assertions consciously REVISED (unknown-hours now false) + 3 new fixtures (Shell schedule inside/outside/weekend-day, Caltex text + 24h variants, EV hard filter) = **57 unit fixtures**. A `_testResetCache()` test hook was added after the live funnel caught the EV fixture's adapted stations leaking into the next test through the module-private memo cache. Unified fixture pin 56 → 57.
+
+### Files touched
+
+`VERSION` → 1.17.0 · `package.json` · `sw.js` (APP_CACHE v39) · `fuel-stations.js` (open-now engine + test hook) · `src/app/45-fuel-manager.js` (popup + filters + defaults) · `src/app/manifest.json` (byte pin) · `index.html` (generated, 855,130 bytes sha256 `9aca9b9f1756c208`) · `tests/unit/fuel-stations.test.mjs` · `tests/audit-unified.mjs` (pin 57) · `tests/sanity.test.js` (2 guards REVISED per §1.6: APP_CACHE v38 → v39) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates run + evidence
+
+- `npm run lint` 0 · `npm test` sanity **598/598** + unit **57/57** · `npm run audit` 10/10 (extract+parse OK module 1054..12062 / 766,028 B, TDZ 0, fp 0, brace depth=0/max=12, CSP 0 gaps, domnull 0, visual PASS, shell PASS, csp-evaluator 4 documented + 2 advisory + 0 blocking, osv 9 deps 0 vulns) · `npm run audit:verify` **30/30** · `npm run precheck` green (Tailwind v4.3.3; TWO new utilities byte-verified present post-build — `.text-wrap{text-wrap:wrap}` and `.space-y-0\.5` — legit drift from the popup detail block's classes, the 1.9.0 skew check applied) · `node tests/audit-unified.mjs` **39 checks PASS + Perfection PASS** · `npx playwright test` **3 passed — axe 0 violations**.
+- **Live runtime pass (chrome-devtools rig, real pin the user's pin (Calamba, Laguna), 390×844-class):** default search `FOUND 27 SHELL | BRAND MATCH | LOCAL`; popup text captured live — *"SH TURBINA CALAMBA · V-Power Racing • 1.9km · Fuels: V-Power Racing, V-Power Diesel, FuelSave Gasoline, FuelSave Diesel · Hours: HOURS UNKNOWN · Amenities: toilet • shop · PUROK 1 NATIONAL HIGHWAY TURBINA…"*; **Open Now → 26**; **Toilet amenity → 14**; **EV filter → 1** (then default restored → 27). 0 red console errors. No Overpass request during local searches — the LOCAL badge is genuine.
+- Fetch Gate §6 not re-triggered by §2 (no fetch URLs/triggers/math changed). Visual runtime §7 not triggered (popups remain SCREEN-LOCKED children of the upright pane; visual-audit inventory byte-stable, scanner-proven).
+
+### Blind spots considered (§8)
+
+Races: the popup uses the station object captured at search time; a generation counter already drops superseded searches. Leaks: one cached dynamic import (the singleton was already loaded), no listeners/timers. Coercion: every hours parse is a null-checked string/array path; unknown → excluded, never NaN. Off-by-one: interval end `1440` means "until midnight inclusive". Unhandled rejections: none added (all synchronous). import(): the module import was already CSP-covered (csp-audit 0 gaps). Perf: parsing runs per search (user-cadence), memoized per brand for the adapted stations. A11y: popup is pointer-opened; axe boot surface stays EMPTY. Known residual (documented, not hidden): Caltex `operating_hours` is null in ~80% of rows — under Open Now those stations are excluded honestly, so Caltex Open Now yields few results by data scarcity, not by code. External fresh-context review (perfection-auditor) was UNAVAILABLE this round (agent free-usage limit hit mid-review, error recorded) — the full scanner chain, 57 unit fixtures, and the live rig pass served as the evidence tiers instead.
+
+### PENDING (user / next session)
+
+Real-device pass of the new popup (width/legibility on the phone, hours text for a Caltex station with published hours), Open Now + amenity/EV/H2 filters on a real route, second-boot v39 update path on installed clients; standing PENDING list from 1.16.11. No git tag — optional per §9 step 7.
+
+---
+
 ## 1.16.11 — 2026-12-05 (patch: Path B generated source tree + coherent UI design pass)
 
 ### Bump rationale
