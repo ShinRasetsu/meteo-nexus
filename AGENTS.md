@@ -117,7 +117,8 @@ git add; a failure there aborts deployment.
 | shell-audit.mjs | E1: HTML DOCUMENT integrity - doctype first bytes, BOM, charset, U+FFFD, mojibake signatures. Exists because the encoding incident shipped "?<!DOCTYPE html>" (quirks mode + stray glyph) through a fully green module-level audit. Runtime twin: compatMode tripwire at module start | PASS = document shell intact |
 | csp-evaluator-gate.mjs | E4: the CSP POLICY itself carries no undocumented bypasses/weaknesses (Google csp_evaluator: known-bypass origins, injection vectors, syntax). csp-audit proves origin coverage — this proves policy hygiene. FAIL on any HIGH/SYNTAX/MEDIUM finding not in the charter-cited DOCUMENTED_EXCEPTIONS list; extending that list without a §1.6 revision is forbidden | PASS = 0 undocumented blocking findings |
 | osv-audit.mjs | E4: supply-chain — INSTALLED dep versions (node_modules, not declared ranges) vs the @renovatebot/osv-offline offline OSV DB. No network, no key, deterministic. Resolution rule: bump past the advisory fixed version, never silence | PASS = 0 advisories affecting installed versions |
-| a11y-audit.spec.js (Playwright rig) | E5: axe-core FULL-ruleset scan on the real booted 390x844 surface (the primary a11y instrument — both Lighthouse paths are platform-blocked on this box). Pinned violations (documented fail-set) are tracked; any NEW violation fails the rig. Pin is EMPTY since 1.15.0 (the fail-set was fixed) — zero tolerance | 3 tests pass; 0 violations |
+| a11y-audit.spec.js (Playwright rig) | E5: axe-core FULL-ruleset scan on 8 real 390x844 states — boot, telemetry focus, fuel-settings modal, purge modal, MagCal modal, Aero fullscreen, Drive Mode, Map Mode (both Lighthouse paths are platform-blocked on this box). Pinned violations (documented fail-set) are tracked; any NEW violation fails the rig. Pin is EMPTY since 1.15.0 — zero tolerance | 8 states pass; 0 violations |
+| memory-leak.spec.js (Playwright rig) | E5: 10 repeated state-toggle cycles + PerformanceObserver long tasks (>100 ms) + CDP post-GC heap growth (<3 MB) + DOM node count (<80 growth) — closes the §8 leak/long-task blind spot as a smoke gate | 1 test pass; bounded growth |
 | ui-fluidity-audit.mjs | E5: live DOM driven by low-freq sources (1→60 Hz) stays fluid — no stair/jank (G0-G4: inventory, hard fails, precision, hygiene, a11y) | Perfection verdict PASS (0 stairs, 0 janks) |
 | verify-scanners.mjs | audits the auditors: injects known-good/bad fixtures into every scanner above | all controls behave |
 
@@ -303,7 +304,7 @@ From HISTORY.md "How to bump version in a new session":
 - No new fetch/Worker/URL origin without a CSP meta entry - let audit:csp
   confirm, but manual review beats the scanner catching it last.
 
-## 11. Reference numbers (verified v1.17.0, 2026-12-06)
+## 11. Reference numbers (verified v1.17.1, 2026-12-06)
 
  - sanity.test.js - 598 substring assertions / 0 failing (incl. 4 negative-pair
   removals: sec-plot, altimeter+rel-angle, CRS/TAL, Regime/Spread/Brier+NO ROUTE;
@@ -449,18 +450,22 @@ From HISTORY.md "How to bump version in a new session":
    replay + 1 Overpass poison-element fixture). The unified audit's fixture count is a
    PIN (catches accidental deletion) — bump it when intentionally adding
    tests; see tests/audit-unified.mjs:579.
-- audit:verify - 30 self-test controls, all passing (incl. PHASE V var-era
+- audit:verify - 35 self-test controls, all passing (incl. PHASE V var-era
   layer contracts + PHASE S shell integrity + PHASE F fluidity rate-cap
   contract: uncapped slow lerp FAILs, rate-capped planted-feel PASSes +
   PHASE CE csp-evaluator both directions: known-bypass origin FAILs,
   production CSP PASSes + PHASE O osv both directions: vulnerable pinned
   dep FAILs, production manifest PASSes)
-- Scanners: 10 mandatory (tdz, fp, brace, csp, csp-eval, osv, domnull, visual, shell, extract+parse)
+- Scanners: 11 mandatory (tdz, fp, brace, csp, csp-eval, osv, domnull, visual, shell, agent-config, extract+parse)
   + 1 plug-in (fluidity: G0-G4 perfection gate; G1 accepts a slow tc ONLY
   when the same block applies a hard rate cap ≤ CONFIG.maxPlantedRateDegS
   — the 1.14.0 planted-feel contract) plus meta-verifier
-  + unified audit-unified.mjs (single-extract, 39 checks, E1-E6)
- - index.html - ~12086 lines / ~855 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1054-12062 (~767 KB)
+  + unified audit-unified.mjs (single-extract, 40 checks, E1-E6)
+- Playwright rig: 10 fixtures — 2 visual-regression + 8 axe states (boot,
+  telemetry focus, 3 modals, Aero fullscreen, Drive/Map Mode) + 1 memory/
+  long-task smoke (10 toggle cycles, post-GC heap <3 MB, DOM growth <80,
+  no long task >100 ms). Axe pin EMPTY since 1.15.0.
+ - index.html - ~12093 lines / ~856 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1061-12069 (~766 KB)
  - worker.js - 316 lines; sw.js - 528 lines; fuel-stations.js - ~430 lines (open-now engine added)
  - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 768072); scripts/build-app.mjs is the only writer of index.html
 - ESLint - ecmaVersion 2022 (eslint.config.js:32,46); no-empty with

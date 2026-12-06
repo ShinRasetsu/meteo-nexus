@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "note": "Integrity pins for the development cockpit (AGENTS.md §12 retention triple). Update deliberately when config changes; the scanner fails on silent drift.",
+  "files": {
+    "opencode.json": "d2c11ad6026147b5b2e63ac35501f2a82fab5cf25bbb5fbb29b25727129f7069",
+    ".opencode/plugin/audit.ts": "140aa50c4a5136edc09b76dcb7c8720c1871c1d049671a6ffbd68521c967541f",
+    ".opencode/agent/perfection-auditor.md": "97a5cdb1099600d50918a0fc0592c5fcadc6b9159aca30f952e1cc8df7682749",
+    ".opencode/command/audit.md": "e9ad7727e4c1caf6a739224d6a9a390dcf697f1a8ccf20eee0edbbc8b4044350"
+  }
+}

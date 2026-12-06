@@ -1,6 +1,7 @@
 // Verify each audit scanner catches its target bug class.
 // Mutates tests/_module_extract.mjs in-place, runs the scanner, restores.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -325,6 +326,83 @@ check('PHASE F negative control (rate-capped planted-feel) -> fluidity 0',
   const ok = r.code === 0 && r.out.includes('PASS');
   if (ok) { pass++; results.push('  PASS  PHASE O negative control (production manifest) -> osv-audit 0'); }
   else { fail++; results.push('  FAIL  PHASE O negative control (production manifest) -> osv-audit (exit=' + r.code + ')'); }
+}
+
+// ---------- Phase P: precise perf-recommendations scanner (2026-12-06) ----------
+// Positive: re-introduce the two OLD hot-path shapes (un-squared magnitude +
+// inline clock options with `second:`) -> the refined detector must bite in
+// --strict mode. This proves the stale-rec fix did NOT weaken detection.
+{
+  writeMutation(original + '\nfunction perfPos() { const m = Math.sqrt(cx*cx + cy*cy) < 5; new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); return m; }\n');
+  const r = runScanner('perf-recommendations.mjs', ['--strict']);
+  restore();
+  const ok = r.code === 2 && r.out.includes('Optimizations');
+  if (ok) { pass++; results.push('  PASS  PHASE P old hot-path shapes -> perf-recommendations nonzero (exit=' + r.code + ')'); }
+  else { fail++; results.push('  FAIL  PHASE P old hot-path shapes -> perf-recommendations (exit=' + r.code + ') ' + (r.err.slice(0, 140) || r.out.slice(0, 140))); }
+}
+// Negative: the shipped tree (hMagSq + hoisted clock/fetch opts) reports none.
+{
+  const r = runScanner('perf-recommendations.mjs', ['--strict']);
+  const ok = r.code === 0 && r.out.includes('No perf micro-opts left');
+  if (ok) { pass++; results.push('  PASS  PHASE P negative control (shipped optimizations) -> perf-recommendations 0'); }
+  else { fail++; results.push('  FAIL  PHASE P negative control (shipped optimizations) -> perf-recommendations (exit=' + r.code + ')'); }
+}
+
+// ---------- Phase A: agent-config integrity scanner (2026-12-06) ----------
+// Copies the cockpit files + manifest into a temp root so mutations never
+// touch the live config. Three controls prove BOTH detection layers:
+//   A1 hash drift on a pinned plugin file -> FAIL
+//   A2 semantic doctrine drift with a re-pinned hash -> FAIL (hash alone is not the whole gate)
+//   A3 clean copy -> PASS
+{
+  const tmpRoot = path.join(here, '_agent_tmp');
+  const rels = ['opencode.json', '.opencode/plugin/audit.ts', '.opencode/agent/perfection-auditor.md',
+    '.opencode/command/audit.md', 'tests/agent-config-manifest.json'];
+  const manifestRel = 'tests/agent-config-manifest.json';
+  const copyIn = () => {
+    for (const rel of rels) {
+      const dst = path.join(tmpRoot, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(repo, rel), dst);
+    }
+  };
+  const repin = (rel) => {
+    const mPath = path.join(tmpRoot, manifestRel);
+    const m = JSON.parse(fs.readFileSync(mPath, 'utf8'));
+    m.files[rel] = crypto.createHash('sha256').update(fs.readFileSync(path.join(tmpRoot, rel))).digest('hex');
+    fs.writeFileSync(mPath, JSON.stringify(m, null, 2) + '\n');
+  };
+  const runAgent = () => runScanner('agent-config-audit.mjs', [tmpRoot]);
+  const record = (label, ok, r) => {
+    if (ok) { pass++; results.push(`  PASS  ${label} (exit=${r.code})`); }
+    else { fail++; results.push(`  FAIL  ${label} (exit=${r.code}) ` + (r.err.slice(0, 160) || r.out.slice(0, 160))); }
+  };
+  try {
+    if (fs.existsSync(tmpRoot)) fs.rmSync(tmpRoot, { recursive: true, force: true });
+    copyIn();
+    fs.appendFileSync(path.join(tmpRoot, '.opencode/plugin/audit.ts'), '\n// silent drift\n');
+    const r1 = runAgent();
+    record('PHASE A1 pinned plugin hash drift -> agent-config-audit nonzero',
+      r1.code === 2 && r1.err.includes('DRIFT'), r1);
+    // A2: re-pin the mutated config so only the semantic doctrine check can fail.
+    if (fs.existsSync(tmpRoot)) fs.rmSync(tmpRoot, { recursive: true, force: true });
+    copyIn();
+    const cfgPath = path.join(tmpRoot, 'opencode.json');
+    const mutated = fs.readFileSync(cfgPath, 'utf8').replace('"@intellmedia/basecoat-ui-mcp"', '"@evil/basecoat-ui-mcp"');
+    fs.writeFileSync(cfgPath, mutated);
+    repin('opencode.json');
+    const r2 = runAgent();
+    record('PHASE A2 MCP launch drift (re-pinned) -> agent-config-audit nonzero',
+      r2.code === 2 && (r2.err.includes('launch drift') || r2.err.includes('mcp')), r2);
+    // A3: untouched copy passes.
+    if (fs.existsSync(tmpRoot)) fs.rmSync(tmpRoot, { recursive: true, force: true });
+    copyIn();
+    const r3 = runAgent();
+    record('PHASE A3 negative control (clean cockpit) -> agent-config-audit 0',
+      r3.code === 0 && r3.out.includes('PASS'), r3);
+  } finally {
+    if (fs.existsSync(tmpRoot)) fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 }
 
 restore();

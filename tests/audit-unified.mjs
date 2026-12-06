@@ -48,6 +48,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { performance } from 'node:perf_hooks'
+import { perfSuggestions } from './perf-recommendations.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.resolve(here, '..')
@@ -480,19 +481,13 @@ function inlineChecks() {
     })
   }
 
-  // 23. Optimization — perf micro-opts still possible (info, not block)
+  // 23. Optimization — precise perf micro-opt detector (info, not block).
+  // 2026-12-06: moved to perf-recommendations.mjs so verify-scanners can prove
+  // BOTH directions instead of trusting regexes that flagged shipped fixes.
   {
-    const hasMathSqrt = /Math\.sqrt\(.*\+.*\+/.test(indexModule) // e.g., calibratedHeadingFromB hMagSq vs sqrt
-    const hasBrierGate = /if \(changed\)/.test(indexModule) && /_saveBrierLog/.test(indexModule)
-    const hasHoistedFetch = /fetchOpts = \{ \.\.\.options \}/.test(indexModule)
-    const suggestions = []
-    if (hasMathSqrt) suggestions.push('Use hMagSq<25 vs Math.sqrt<5 index.html magnetometer (saves sqrt)')
-    if (!hasBrierGate) suggestions.push('Gate brierRecordObservation with if(changed) to avoid 600-entry clone')
-    if (!hasHoistedFetch) suggestions.push('Hoist fetchOpts spread outside retry loop in fetchWithRetry')
-    // Check for remaining hot-path allocs: toLocaleTimeString with literal options
-    if (/toLocaleTimeString\([^)]*\{/.test(indexModule)) suggestions.push('Hoist toLocaleTimeString options literal (index.html syncClock) — 86k allocs/day')
+    const suggestions = perfSuggestions(indexModule)
     const ok = true
-    const msg = suggestions.length ? `Optimizations (${suggestions.length}): ${suggestions.join(' | ')}` : 'No perf micro-opts left — 17 already done (HISTORY.md 1.3.10)'
+    const msg = suggestions.length ? `Optimizations (${suggestions.length}): ${suggestions.join(' | ')}` : 'No perf micro-opts left — hMagSq/fetchOpts/clock opts already shipped (HISTORY 1.3.10 + 1.16.11)'
     addResult('E5', 'perf-optimizations', 'Performance micro-optimizations still possible (info, not block)', ok, { exit: 0, out: msg, err: '', ms: 0 })
   }
 
@@ -555,6 +550,7 @@ async function main() {
     ['E4 DOM', 'domnull-audit.mjs', 'node tests/domnull-audit.mjs'],
     ['E4 Visual', 'visual-audit.mjs', 'node tests/visual-audit.mjs'],
     ['E1 Shell', 'shell-audit.mjs', 'node tests/shell-audit.mjs'],
+    ['E4 Agent Config', 'agent-config-audit.mjs', 'node tests/agent-config-audit.mjs'],
   ]
   const fluidityScanner = ['E5 Fluidity', 'ui-fluidity-audit.mjs', 'node tests/ui-fluidity-audit.mjs']
 
@@ -593,6 +589,7 @@ async function main() {
     'domnull-audit.mjs': ['E4', 'E4 Intent — every getElementById guarded'],
     'visual-audit.mjs': ['E4', 'E4 Intent — every rendered layer honors transform contract'],
     'shell-audit.mjs': ['E1', 'E1 Document — doctype/BOM/mojibake'],
+    'agent-config-audit.mjs': ['E4', 'E4 Intent — opencode.json + cockpit files pinned by hash; MCP doctrine intact'],
     'ui-fluidity-audit.mjs': ['E5', 'E5 Fluidity — live DOM 1→60 Hz no stair/jank (G0-G4)'],
   }
   for (const { name, r } of scannerResults) {

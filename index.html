@@ -467,6 +467,13 @@ them for instant render on every later boot. -->
         /* Single-class selector: equal specificity to Tailwind's text-* utilities
            and later in the cascade, so it wins at boot AND after render. */
         .is-placeholder { color: #9ca3af; }
+        /* 2026-12-06 (expanded axe fixture): brand-red/brand-purple buttons
+           could not reach 4.5:1 with either black or white text. Real CSS
+           (GEOMETRY-PIN) at darker fills makes both pass without waiting for
+           a Tailwind rebuild. Hover darkens further instead of lightening. */
+        #purge-confirm-btn { background-color: #7f1d1d !important; color: #fff !important; }
+        #purge-confirm-btn:hover { background-color: #991b1b !important; }
+        #magcal-go-btn { background-color: #6b21a8 !important; color: #fff !important; }
         @media (prefers-reduced-motion: reduce) {
             #radar-dial-scaler { transition: none !important; }
             #ui-radar-wind-ghost-1, #ui-radar-wind-ghost-2, #ui-radar-wind-ghost-3 { transition: none !important; }
@@ -862,7 +869,7 @@ grid inside #sec-telemetry, not the page landmark. -->
 
     <div id="fuel-settings-modal" role="dialog" aria-modal="true" aria-labelledby="fuel-settings-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
         <div class="bg-surface-900 border-4 border-brand-orange rounded-2xl p-6 max-w-sm w-full shadow-[0_0_30px_rgba(245,158,11,0.3)] max-h-[90vh] overflow-y-auto">
-            <h3 id="fuel-settings-title" class="text-xl font-black text-brand-orange uppercase tracking-widest mb-4"><i class="fa-solid fa-gas-pump"></i> Pit Stop Parameters</h3>
+            <h2 id="fuel-settings-title" class="text-xl font-black text-brand-orange uppercase tracking-widest mb-4"><i class="fa-solid fa-gas-pump"></i> Pit Stop Parameters</h2>
             <div class="space-y-3 font-mono" id="fuel-modal-accordion">
                 <!-- FUELS SECTION -->
                 <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-brand-orange/50" open>
@@ -1001,12 +1008,12 @@ grid inside #sec-telemetry, not the page landmark. -->
 
     <div id="custom-modal" role="dialog" aria-modal="true" aria-labelledby="purge-modal-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
         <div class="bg-surface-900 border-4 border-brand-red rounded-2xl p-6 max-w-sm w-full shadow-[0_0_30px_rgba(239,68,68,0.3)]">
-            <h3 id="purge-modal-title" class="text-xl font-black text-brand-red uppercase tracking-widest mb-2"><i class="fa-solid fa-triangle-exclamation"></i> Critical Warning</h3>
+            <h2 id="purge-modal-title" class="text-xl font-black text-brand-red uppercase tracking-widest mb-2"><i class="fa-solid fa-triangle-exclamation"></i> Critical Warning</h2>
             <p id="purge-confirm-text" class="text-gray-300 font-mono text-sm mb-6">This will completely wipe current session configurations, clear all cached data, and restart the system. Proceed?</p>
             <p id="purge-gps-hint" class="hidden"></p>
             <div class="flex flex-col sm:flex-row gap-3 sm:justify-end">
                 <button id="purge-cancel-btn" onclick="closeModal('custom-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Cancel</button>
-                <button id="purge-confirm-btn" onclick="executePurge()" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-brand-red text-black font-black rounded-lg hover:opacity-90 transition-all uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(239,68,68,0.5)]">Purge All</button>
+                <button id="purge-confirm-btn" onclick="executePurge()" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-brand-red text-white font-black rounded-lg transition-all uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(239,68,68,0.5)]">Purge All</button>
             </div>
         </div>
     </div>
@@ -1018,9 +1025,9 @@ grid inside #sec-telemetry, not the page landmark. -->
     <!-- MAGNETOMETER CALIBRATION MODAL (8-pattern capture) -->
     <div id="magcal-modal" role="dialog" aria-modal="true" aria-labelledby="magcal-modal-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
         <div class="bg-surface-900 border-4 border-brand-purple rounded-2xl p-6 max-w-md w-full shadow-[0_0_30px_rgba(168,85,247,0.4)] flex flex-col gap-4">
-            <h3 id="magcal-modal-title" class="text-xl font-black text-brand-purple uppercase tracking-widest mb-1">
+            <h2 id="magcal-modal-title" class="text-xl font-black text-brand-purple uppercase tracking-widest mb-1">
                 <i class="fa-solid fa-compass mr-2"></i> Compass Calibration
-            </h3>
+            </h2>
             <p id="magcal-msg" class="text-gray-300 font-mono text-xs leading-relaxed">
                 Draw a figure-8 in the air with your phone. Move slowly — cover all orientations. This captures the magnetometer's hard-iron bias and soft-iron scale.
             </p>
@@ -1037,14 +1044,14 @@ grid inside #sec-telemetry, not the page landmark. -->
                 <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-gray-400"><span>X axis</span><span id="magcal-x-range">--</span></div>
                 <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-gray-400"><span>Y axis</span><span id="magcal-y-range">--</span></div>
                 <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-gray-400"><span>Z axis</span><span id="magcal-z-range">--</span></div>
-                <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-brand-purple pt-2 border-t border-surface-700"><span>Quality</span><span id="magcal-quality">UNCALIBRATED</span></div>
+                <div class="flex justify-between text-[10px] uppercase tracking-widest font-mono text-gray-300 pt-2 border-t border-surface-700"><span>Quality</span><span id="magcal-quality">UNCALIBRATED</span></div>
             </div>
 
             <div class="flex flex-col sm:flex-row gap-3 sm:justify-between mt-2">
                 <button onclick="closeModal('magcal-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Close</button>
                 <div class="flex gap-2">
-                    <button id="magcal-clear-btn" onclick="clearMagCalibration()" class="flex-1 sm:flex-none px-4 py-3 sm:py-2 bg-surface-800 text-brand-red font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Clear</button>
-                    <button id="magcal-go-btn" onclick="startMagCalCapture()" class="flex-1 sm:flex-none px-5 py-3 sm:py-2 bg-brand-purple text-white font-black rounded-lg hover:opacity-90 transition-colors uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(168,85,247,0.5)]">Start</button>
+                    <button id="magcal-clear-btn" onclick="clearMagCalibration()" class="flex-1 sm:flex-none px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Clear</button>
+                    <button id="magcal-go-btn" onclick="startMagCalCapture()" class="flex-1 sm:flex-none px-5 py-3 sm:py-2 bg-brand-purple text-black font-black rounded-lg transition-colors uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(168,85,247,0.5)]">Start</button>
                 </div>
             </div>
         </div>

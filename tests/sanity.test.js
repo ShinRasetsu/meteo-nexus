@@ -710,7 +710,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v39'", "sw.js APP_CACHE v39 — 1.17.0 station-data round (consciously revised per §1.6: v38 is already on deployed clients, so the new capability needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v40'", "sw.js APP_CACHE v40 — 1.17.1 tooling upgrade + a11y fixes (consciously revised per §1.6: v39 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -865,7 +865,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v39", "sw.js 1.17.0: APP_CACHE v39 — the station-data shell needs a new cache key or the deployed v38 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v40", "sw.js 1.17.1: APP_CACHE v40 — the a11y-corrected shell needs a new cache key or the deployed v39 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1189,7 +1189,7 @@ assert(
   !html.includes("hover:bg-red-500"),
   "1.16.7 (negative guard): Purge All's hover:bg-red-500 is GONE — brand-red IS red-500, the hover changed nothing"
 );
-assertIncludes(html, "hover:opacity-90 transition-all uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(239,68,68,0.5)]", "1.16.7: Purge All uses the opacity hover pattern (a visible state change)");
+assertIncludes(html, "#purge-confirm-btn:hover { background-color: #991b1b !important; }", "1.17.1 §1.6 revision: Purge All hover is now a real-CSS darker fill — the old hover:opacity-90 dropped text contrast to 3.63:1 (axe caught it in the expanded modal scan); the visible-hover contract is preserved, the a11y violation is not");
 // Accordion: hover affordance + one accent per modal.
 assert(
   (html.match(/hover:bg-surface-700\/40 transition-colors">/g) || []).length === 5,

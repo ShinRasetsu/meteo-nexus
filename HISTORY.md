@@ -118,6 +118,43 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.1 — 2026-12-06 (patch: tooling upgrade — real-state axe, cockpit integrity, precise perf scanner, memory/long-task fixture)
+
+### Bump rationale
+
+Patch bump 1.17.0 → 1.17.1, user-directed: *"since upgrading the tooling improve bug detection"*. All four approved tooling gaps were closed. The expanded instruments then found **real shipped a11y defects**, so `index.html` changed after v1.17.0 deployed → `sw.js` `APP_CACHE` **v39 → v40** so installed clients receive the corrected shell. No commit made — §1.2.
+
+### The four upgrades and what they found
+
+1. **Axe expanded from boot-only to 8 real states** (`tests/a11y-audit.spec.js`): boot, telemetry focus, fuel-settings modal, purge modal, MagCal modal, Aero fullscreen, Drive Mode, Map Mode. The old fixture scanned ONLY boot, so every modal and focus surface was invisible to a11y evidence. First run found three `heading-order` violations (modal titles were `h3` after the page `h1`) and four `color-contrast` failures in the MagCal modal. All fixed, not pinned:
+   - three modal titles `h3` → `h2` (real heading sequence);
+   - Quality row and Clear button → `text-gray-300` (#9ca3af ≈8:1);
+   - Purge All and MagCal Start were unfixable in brand-red/brand-purple with either black or white text (3.6–4.4:1), and the Tailwind build did not even contain `hover:brightness-110`. Both now use **real-CSS ID rules** (GEOMETRY-PIN doctrine): `#7f1d1d/#fff` and `#6b21a8/#fff` with darker hover. Axe re-run: **8/8 states, 0 violations**.
+   - Two fixture assertions were also wrong (Playwright treats empty/zero-height diagnostic nodes as hidden) — switched to state-class assertions, not app changes.
+2. **Agent-config integrity scanner** (`tests/agent-config-audit.mjs`, new 11th mandatory scanner): pins `opencode.json`, the audit plugin, the perfection-auditor agent and the `/audit` command by SHA-256 (`tests/agent-config-manifest.json`), then parses the config to re-check the §12 doctrine — 4 instructions, plugin, 8 `npx -y` launch commands + remote GitHub, enabled flags, no data-plane MCP. This closes the AgentShield-style gap found in the ECC probe. Wire: `npm run audit:agent`, `npm run audit` chain, `audit-unified` E4 (40 checks total).
+3. **Precise perf scanner** (`tests/perf-recommendations.mjs`, new): the old unified regexes reported three stale recs (hMagSq, `fetchOpts`, clock options) that were already shipped 1.3.10/1.16.11. The new module detects only the OLD code shapes; clean tree now reports *"No perf micro-opts left"*. Crucially, PHASE P verify controls inject the old shapes and prove the scanner still exits 2 — no weakening.
+4. **Memory / long-task fixture** (`tests/memory-leak.spec.js`, new): 10 repeated toggle cycles (mode ×2, focus open/close, modal open/Escape) with PerformanceObserver long tasks, CDP `HeapProfiler.collectGarbage` + `Runtime.getHeapUsage`, and DOM node count. Measured: heap **3,165,924 → 4,120,116 B (+954 KB)**, DOM **1415 → 1415**, one 57 ms long task (<100 ms threshold). Closes the §8 leak/long-task blind spot as a smoke gate.
+
+### Files touched
+
+`VERSION` → 1.17.1 · `package.json` (version + 2 new scripts + audit chain) · `sw.js` (APP_CACHE v40) · `src/index.template.html` (3 headings + contrast rules + real-CSS button pins) · `index.html` (generated, 855,664 bytes sha256 `a8ed6e54aa0db751`) · `tests/a11y-audit.spec.js` (8 states) · `tests/memory-leak.spec.js` (new) · `tests/agent-config-audit.mjs` (new) · `tests/agent-config-manifest.json` (new) · `tests/perf-recommendations.mjs` (new) · `tests/verify-scanners.mjs` (PHASE P ×2 + PHASE A ×3) · `tests/audit-unified.mjs` (new E4 scanner + precise perf rec) · `tests/sanity.test.js` (2 guards REVISED per §1.6: APP_CACHE v39 → v40; the old purge `hover:opacity-90` guard retargeted to the contrast-safe real-CSS hover) · `playwright.config.js` (testMatch) · `AGENTS.md` §4/§11.
+
+### Gates run + evidence
+
+`npm run lint` 0 · `npm test` sanity **598/598** + unit **57/57** · `npm run audit` **11/11** (extract+parse, TDZ 0, fp 0, brace 0, CSP 0 gaps, domnull 0, visual PASS, shell PASS, csp-evaluator 4 documented + 2 advisory + 0 blocking, osv 0 vulns, agent-config PASS) · `npm run audit:verify` **35/35** · `npm run precheck` green · `node tests/audit-unified.mjs` **40 checks PASS + Perfection PASS (0 stairs, 0 janks)** · `npx playwright test` **10 passed — 8 axe states 0 violations + memory fixture bounded**.
+
+External fresh-context review (perfection-auditor) was again unavailable (free-usage limit) — recorded; the full scanner chain, 35 meta-controls and the 10-test Playwright rig are the evidence tiers.
+
+### Blind spots considered (§8)
+
+Races: the new fixtures run on fresh pages; memory heap sampling is post-GC single-threaded. Leaks: the fixture itself adds no listeners; the app's repeated toggles showed +0.95 MB bounded growth and stable DOM. Coercion: contrast fixes are literal colors verified by axe, not scanner heuristics. Off-by-one: heading levels follow the real h1→h2 sequence. Unhandled rejections: the perf/agent scanners are synchronous ESM with guarded file reads. Perf: no new hot-path work; the perf scanner is offline. A11y: expanded from 1 to 8 states, pin stays EMPTY — net stricter. Visual compositing: no transform writer or pane touched; visual-audit inventory byte-stable. Residual: the memory fixture is a smoke gate with generous thresholds, not a proof of zero leaks; Lighthouse CWV budgets remain unenforced (no `lighthouserc`, runner platform-blocked).
+
+### PENDING (user / next session)
+
+Deploy v1.17.1 via `deploy.bat` when ready; device pass of the corrected modal contrast on a real phone; second-boot v40 update path; standing PENDING list from 1.17.0. No git tag — optional per §9 step 7.
+
+---
+
 ## 1.17.0 — 2026-12-06 (minor: station data used to its full potential — real hours, fuel/amenity/EV/H2 detail, honest Open Now)
 
 ### Bump rationale
