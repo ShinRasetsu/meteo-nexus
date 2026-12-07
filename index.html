@@ -10163,9 +10163,14 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 state.fuelMarkers = [];
 
                 if (payload.stations && payload.stations.length > 0) {
-                    const strictBadgeTxt = payload.isStrict
-                        ? `<span class="text-brand-success uppercase"><i class="fa-solid fa-check"></i> EXACT FUEL</span>`
-                        : `<span class="text-brand-warning uppercase">BRAND MATCH</span>`;
+                    // 1.17.2: local catalog results already filter by variant,
+                    // amenities and hours — calling them "BRAND MATCH" (an OSM
+                    // fallback term) understated what was actually verified.
+                    const strictBadgeTxt = payload.source === 'local'
+                        ? `<span class="text-brand-success uppercase" title="Exact match from the downloaded Shell/Caltex catalog: fuel variant, amenities and hours all matched"><i class="fa-solid fa-check"></i> CATALOG MATCH</span>`
+                        : payload.isStrict
+                            ? `<span class="text-brand-success uppercase"><i class="fa-solid fa-check"></i> EXACT FUEL</span>`
+                            : `<span class="text-brand-warning uppercase" title="OSM knows the brand but not this exact fuel variant">BRAND MATCH</span>`;
                     const sourceBadge = payload.source === 'local'
                         ? `<span class="text-brand-success uppercase"><i class="fa-solid fa-database mr-1"></i> LOCAL</span>`
                         : `<span class="text-brand-warning uppercase"><i class="fa-solid fa-globe mr-1"></i> OSM</span>`;
@@ -10184,9 +10189,9 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
 
                         const popupContent = document.createElement('div');
                         popupContent.className = "p-1";
-                        const matchBadgeUI = station.strictFilterActive || station.isExact
-                            ? `<span class="text-[9px] bg-brand-success text-black px-2 py-1 rounded font-black uppercase tracking-widest shadow-[0_0_10px_rgba(34,197,94,0.4)]"><i class="fa-solid fa-check-double mr-1"></i> Exact Match</span>`
-                            : `<span class="text-[9px] bg-surface-700 text-gray-400 px-2 py-1 rounded font-bold uppercase tracking-widest" title="Specific fuel variant not tagged in OSM database."><i class="fa-solid fa-circle-info mr-1"></i> Brand Match Only</span>`;
+                        const matchBadgeUI = (payload.source === 'local' || station.strictFilterActive || station.isExact)
+                            ? `<span class="text-[9px] bg-brand-success text-black px-2 py-1 rounded font-black uppercase tracking-widest shadow-[0_0_10px_rgba(34,197,94,0.4)]" title="${payload.source === 'local' ? 'Matched from the downloaded station catalog (variant + amenities + hours)' : 'Exact OSM fuel-variant match'}"><i class="fa-solid fa-check-double mr-1"></i> ${payload.source === 'local' ? 'Catalog Match' : 'Exact Match'}</span>`
+                            : `<span class="text-[9px] bg-surface-700 text-gray-400 px-2 py-1 rounded font-bold uppercase tracking-widest" title="OSM knows the brand but not this exact fuel variant."><i class="fa-solid fa-circle-info mr-1"></i> Brand Match Only</span>`;
                         // 2026-12-05: surface the station data the local JSON
                         // actually carries — fuels, real hours, amenities,
                         // address. Everything is sanitized before it reaches

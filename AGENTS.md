@@ -119,6 +119,7 @@ git add; a failure there aborts deployment.
 | osv-audit.mjs | E4: supply-chain — INSTALLED dep versions (node_modules, not declared ranges) vs the @renovatebot/osv-offline offline OSV DB. No network, no key, deterministic. Resolution rule: bump past the advisory fixed version, never silence | PASS = 0 advisories affecting installed versions |
 | a11y-audit.spec.js (Playwright rig) | E5: axe-core FULL-ruleset scan on 8 real 390x844 states — boot, telemetry focus, fuel-settings modal, purge modal, MagCal modal, Aero fullscreen, Drive Mode, Map Mode (both Lighthouse paths are platform-blocked on this box). Pinned violations (documented fail-set) are tracked; any NEW violation fails the rig. Pin is EMPTY since 1.15.0 — zero tolerance | 8 states pass; 0 violations |
 | memory-leak.spec.js (Playwright rig) | E5: 10 repeated state-toggle cycles + PerformanceObserver long tasks (>100 ms) + CDP post-GC heap growth (<3 MB) + DOM node count (<80 growth) — closes the §8 leak/long-task blind spot as a smoke gate | 1 test pass; bounded growth |
+| pixel-baseline.spec.js (Playwright rig) | E5: 8 golden 390x844 screenshots (8 real states, dynamic regions masked, animations disabled, 2% diff tolerance) + a meta control where an injected paint change MUST fail the comparator — proves actual rendered output, not just structure. Rig-specific; device sightings still prove GPU compositing | 8 tests pass; 0 drift |
 | ui-fluidity-audit.mjs | E5: live DOM driven by low-freq sources (1→60 Hz) stays fluid — no stair/jank (G0-G4: inventory, hard fails, precision, hygiene, a11y) | Perfection verdict PASS (0 stairs, 0 janks) |
 | verify-scanners.mjs | audits the auditors: injects known-good/bad fixtures into every scanner above | all controls behave |
 
@@ -304,7 +305,7 @@ From HISTORY.md "How to bump version in a new session":
 - No new fetch/Worker/URL origin without a CSP meta entry - let audit:csp
   confirm, but manual review beats the scanner catching it last.
 
-## 11. Reference numbers (verified v1.17.1, 2026-12-06)
+## 11. Reference numbers (verified v1.17.2, 2026-12-07)
 
  - sanity.test.js - 598 substring assertions / 0 failing (incl. 4 negative-pair
   removals: sec-plot, altimeter+rel-angle, CRS/TAL, Regime/Spread/Brier+NO ROUTE;
@@ -461,15 +462,22 @@ From HISTORY.md "How to bump version in a new session":
   when the same block applies a hard rate cap ≤ CONFIG.maxPlantedRateDegS
   — the 1.14.0 planted-feel contract) plus meta-verifier
   + unified audit-unified.mjs (single-extract, 40 checks, E1-E6)
-- Playwright rig: 10 fixtures — 2 visual-regression + 8 axe states (boot,
-  telemetry focus, 3 modals, Aero fullscreen, Drive/Map Mode) + 1 memory/
-  long-task smoke (10 toggle cycles, post-GC heap <3 MB, DOM growth <80,
-  no long task >100 ms). Axe pin EMPTY since 1.15.0.
- - index.html - ~12093 lines / ~856 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1061-12069 (~766 KB)
+- Playwright rig: 18 tests — 2 DOM-geometry (visual-regression), 7 axe
+  tests over 8 states (boot, telemetry focus, 3 modals, Aero fullscreen,
+  Drive/Map Mode), 8 pixel-baseline tests (7 state screenshots + 1 meta
+  control where an injected paint change must FAIL), 1 memory/long-task smoke
+  (10 toggle cycles, post-GC heap <3 MB, DOM growth <80, no long task >100 ms).
+  Golden PNGs: tests/pixel-baseline.spec.js-snapshots/ (8 files, regenerated
+  deliberately with --update-snapshots). Axe pin EMPTY since 1.15.0.
+ - index.html - ~12098 lines / ~857 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1061-12074 (~769 KB)
  - worker.js - 316 lines; sw.js - 528 lines; fuel-stations.js - ~430 lines (open-now engine added)
- - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 768072); scripts/build-app.mjs is the only writer of index.html
+ - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 768908); scripts/build-app.mjs is the only writer of index.html
 - ESLint - ecmaVersion 2022 (eslint.config.js:32,46); no-empty with
-  allowEmptyCatch:false (eslint.config.js:19)
+  allowEmptyCatch:false (eslint.config.js:19). Toolchain current as of 2026-12-06:
+  eslint 10.16.0, globals 17.15.0, @eslint/js 10.0.1, @playwright/test 1.65.2
+  (Chromium 159 / v1255), @axe-core/playwright 4.14.1, tailwindcss + CLI 4.3.5,
+  @renovatebot/osv-offline 4.5.13 (offline DB), csp_evaluator 1.1.8.
+  `npm outdated` is empty; `npm audit` reports 0 vulnerabilities.
 - TypeScript - not used. Bundler - none; @tailwindcss/cli for CSS only.
 
 ## 12. MCP tooling doctrine - source of truth (binding in every session)

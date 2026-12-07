@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: /visual-regression\.spec\.js|a11y-audit\.spec\.js|memory-leak\.spec\.js/,
+  testMatch: /visual-regression\.spec\.js|a11y-audit\.spec\.js|memory-leak\.spec\.js|pixel-baseline\.spec\.js/,
   timeout: 30_000,
   expect: { timeout: 5000 },
   use: {

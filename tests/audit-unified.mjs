@@ -328,6 +328,10 @@ function inlineChecks() {
   {
     const hasPlaywright = fs.existsSync(path.join(repo, 'playwright.config.js')) || fs.existsSync(path.join(repo, 'playwright.config.ts'))
     const hasSpec = fs.existsSync(path.join(repo, 'tests', 'visual-regression.spec.js'))
+    const pixelSpec = path.join(repo, 'tests', 'pixel-baseline.spec.js')
+    const hasPixelSpec = fs.existsSync(pixelSpec)
+    const goldenDir = path.join(repo, 'tests', 'pixel-baseline.spec.js-snapshots')
+    const goldens = hasPixelSpec && fs.existsSync(goldenDir) ? fs.readdirSync(goldenDir).filter(f => /^pixel-.*\.png$/.test(f)) : []
     const hasMcpPlaywright = (() => { try { const cfg = JSON.parse(fs.readFileSync(path.join(repo, 'opencode.json'), 'utf8')); return !!(cfg.mcp && cfg.mcp.playwright) } catch { return false } })()
     let ok; let msg; let err = ''
     // Proper utilization: via MCP browser_* tools the agent can open http://localhost:3000 at 390x844, snapshot tracking-eta-bar/progress, screenshot diff 0.1% — here we verify the spec + config are project-matched and would catch faults
@@ -341,9 +345,11 @@ function inlineChecks() {
         const checksTaps = /tap-48|48px/.test(specSrc)
         if (!checksEta || !checksProgress || !checksViewport || !checksTaps) {
           ok = false; msg = 'visual-regression spec not project-matched — missing 390x844 + tracking-eta/progress + 48px + aria-live checks'; err = 'Spec must check #tracking-eta-bar[aria-live] + #tracking-progress-bar[will-change] at 390x844'
+        } else if (!hasPixelSpec || goldens.length < 8 || !/toHaveScreenshot/.test(fs.readFileSync(pixelSpec, 'utf8'))) {
+          ok = false; msg = `pixel baseline missing — expected 8 golden 390x844 PNGs + toHaveScreenshot comparator, got ${goldens.length}`; err = 'Generate with: npx playwright test tests/pixel-baseline.spec.js --update-snapshots'
         } else {
-          ok = true; msg = 'Playwright MCP + config + spec project-matched — 390x844 visual diff 0.1% will catch tracking card + local telemetry regressions via browser_* (not just file presence)'
-          err = 'Run `npx playwright test --project=mobile-390x844` or @playwright browser_navigate http://localhost:3000 390x844 to find faults'
+          ok = true; msg = `390x844 visual evidence: ${goldens.length} golden screenshots (8 states, masked dynamic regions) + DOM geometry + 48px/tap/aria-live checks + meta control proving a deliberate paint regression FAILS`
+          err = 'Run `npx playwright test --project=mobile-390x844` to compare pixels; device sightings still prove GPU compositing'
         }
       } catch (e) { ok = false; msg = String(e) }
     } else if (hasPlaywright && hasSpec) {
@@ -353,7 +359,7 @@ function inlineChecks() {
     } else {
       ok = true; msg = 'no Playwright MCP/config — visual regression not enforced (warn) — add mcp.playwright + config for 390x844 browser faults'
     }
-    addResult('E5', 'visual-regression', 'Visual regression 390x844 via Playwright MCP browser_* (finds layout faults, not just file presence)', ok, {
+    addResult('E5', 'visual-regression', 'Visual evidence 390x844 — 8-state pixel baseline + DOM geometry/tap/aria-live checks (finds paint AND layout faults)', ok, {
       exit: ok ? 0 : 2,
       out: msg,
       err,

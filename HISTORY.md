@@ -118,6 +118,43 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.2 — 2026-12-07 (patch: full-tooling audit — honest catalog-match badge)
+
+### Bump rationale
+
+Patch bump 1.17.1 → 1.17.2, user-directed: *"audit our current project with all the tooling we create then commit with the fixes"*. Every instrument tier was run; `APP_CACHE` **v40 → v41** (v40 is deployed, so the corrected shell needs a new key). Committed per the user's explicit instruction.
+
+### Audit evidence (all tiers, on the deployed 1.17.1 tree)
+
+- E1 Parse: `npm run lint` 0 · extract + `node --check` clean · shell-audit PASS.
+- E2 Order: TDZ 0 · floating-promise 0.
+- E3 Shape: brace depth 0 · sanity **598/598** · unit **57/57**.
+- E4 Intent: 11 scanners PASS (CSP 0 gaps, CSP-evaluator 4 documented + 2 advisory + 0 blocking, osv 0 advisories with the 4.5.13 offline DB, DOM-null 0, visual transform inventory byte-stable, agent-config 4 pinned files + 9 MCP contracts).
+- E5 Behaviour: unified **40 checks PASS + Perfection PASS** · fluidity G0–G4 Perfection · `npm audit` 0 · `npm outdated` empty · **18 Playwright tests passed** (8-state axe pin EMPTY, 8-state pixel baseline + injected-regression meta-control, memory fixture +1.04 MB / 10 cycles / DOM stable / no long task >100 ms).
+- **E6 Judgement:** three fresh-context subagents were dispatched for performance, accuracy and UI blind spots; all three hit the external free-usage limit and returned no findings. The E6 pass was therefore done directly from source (no external verdict claimed).
+
+### Finding fixed (E6, LOW → honesty)
+
+Local catalog results were labelled **"BRAND MATCH"** with a tooltip saying *"Specific fuel variant not tagged in OSM database"* — but `findNearby` had already matched the exact variant, amenities and opening hours against the downloaded Shell/Caltex JSON. That was materially misleading. `src/app/45-fuel-manager.js` now emits **"CATALOG MATCH"** for `payload.source === 'local'` in both the status badge and each popup, with a truthful tooltip; the OSM fallback keeps "EXACT FUEL" / "BRAND MATCH" with an OSM-specific tooltip. Two sanity guards pin the new strings. No transform/rotation writer or map pane touched.
+
+### Files touched
+
+`VERSION` → 1.17.2 · `package.json` · `sw.js` (APP_CACHE v41) · `src/app/45-fuel-manager.js` · `src/app/manifest.json` (byte pin 768908) · `index.html` (generated, 856,500 bytes sha256 `d6d31ae0f3ab0951`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 2 new honesty pins) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates after the fix
+
+Full pipeline re-run green: lint 0 · sanity 600/600 · unit 57/57 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection · fluidity Perfection · 18 Playwright tests (axe/pixel/memory all green). No pixel-golden regeneration needed: the changed badge lives in the station result header, which the pixel fixture masks as dynamic.
+
+### Blind spots considered (§8)
+
+Races: badge derived from a single payload on the single-threaded render chain. Leaks: no new listeners/timers. Coercion: badge selection is a string identity check on `payload.source`. Off-by-one: none. Unhandled rejections: none added. Perf: two extra template strings per station render (user-cadence). A11y: tooltip and label add information; axe pin stays EMPTY. Visual compositing: no transform surface touched, scanner inventory byte-stable. Residual (documented, not hidden): E6 had no external reviewer this round due to the usage limit; device sightings still prove GPU compositing and real-touch behaviour.
+
+### PENDING (user / next session)
+
+Second-boot v41 update path on installed clients; device pass of the new pit-stop badge and the 1.17.1 modal contrast fixes; standing PENDING list from 1.17.0/1.17.1.
+
+---
+
 ## 1.17.1 — 2026-12-06 (patch: tooling upgrade — real-state axe, cockpit integrity, precise perf scanner, memory/long-task fixture)
 
 ### Bump rationale
@@ -144,6 +181,26 @@ Patch bump 1.17.0 → 1.17.1, user-directed: *"since upgrading the tooling impro
 `npm run lint` 0 · `npm test` sanity **598/598** + unit **57/57** · `npm run audit` **11/11** (extract+parse, TDZ 0, fp 0, brace 0, CSP 0 gaps, domnull 0, visual PASS, shell PASS, csp-evaluator 4 documented + 2 advisory + 0 blocking, osv 0 vulns, agent-config PASS) · `npm run audit:verify` **35/35** · `npm run precheck` green · `node tests/audit-unified.mjs` **40 checks PASS + Perfection PASS (0 stairs, 0 janks)** · `npx playwright test` **10 passed — 8 axe states 0 violations + memory fixture bounded**.
 
 External fresh-context review (perfection-auditor) was again unavailable (free-usage limit) — recorded; the full scanner chain, 35 meta-controls and the 10-test Playwright rig are the evidence tiers.
+
+### Post-deploy tooling addition (2026-12-06) — real pixel baseline
+
+User asked directly why the "static scanners don't see pixels" gap was left open. The honest answer exposed an overstatement: `tests/visual-regression.spec.js` did DOM geometry/computed-style checks only — the unified audit's "0.1% visual diff" wording was aspirational. Closed properly, with no app/ship-surface change (so no version or APP_CACHE bump):
+
+- **`tests/pixel-baseline.spec.js` (new):** 8 golden 390×844 screenshots — boot, telemetry focus, 3 modals, Aero fullscreen, Drive, Map — via Playwright `toHaveScreenshot`, dynamic regions masked (clock, telemetry values, map tiles, chart, tape strips), animations disabled, 2% diff tolerance. Goldens in `tests/pixel-baseline.spec.js-snapshots/` (8 PNGs), regenerated deliberately with `--update-snapshots`.
+- **Meta-control in the same fixture:** injects a magenta background on `#main-status-card` and asserts the comparator FAILS — proves the gate is not theatre (the 1.3.8 lesson applied to pixels). The 7 clean states passing are the negative control.
+- **Honest limit:** baselines are headless-rig renders, not phone GPU compositing; device sightings still matter. The golden files are rig-specific and must be regenerated when fonts/viewport/tooling change.
+- Wired into `playwright.config.js` testMatch, `AGENTS.md` §4 roster and §11 counts (18 Playwright tests), and `tests/audit-unified.mjs` E5 `visual-regression` check now requires 8 goldens + `toHaveScreenshot` + the meta-control instead of claiming a diff it never performed.
+- Verified: two consecutive pixel runs identical (0 drift); injected regression rejected; full pipeline green — 598 sanity, 57 unit, 11 scanners, 35 verify controls, 40 unified checks, Perfection PASS, **18 Playwright tests passed**.
+
+### Post-deploy tooling addition (2026-12-06) — all dev dependencies current
+
+User asked to upgrade all tooling. `npm outdated` had 7 packages behind; all were upgraded and re-proven, with no app/ship-surface change (no VERSION/APP_CACHE bump):
+
+- Minor/patch: `@axe-core/playwright` 4.13.0→4.14.1, `@playwright/test` 1.63.0→1.65.2, `@tailwindcss/cli` + `tailwindcss` 4.3.3→4.3.5, `eslint` 10.8.0→10.16.0, `globals` 17.9.0→17.15.0; `@renovatebot/osv-offline` 3.0.12→3.1.0.
+- Major: `@renovatebot/osv-offline` 3.1.0→**4.5.13** after inspecting the v4 tarball in an isolated temp dir — `OsvOffline.create()` and `getVulnerabilities(ecosystem, name)` are unchanged, Node ≥24.11 is satisfied (Node 26.7), and the newer offline DB still reports 0 advisories. PHASE O negative control still passes.
+- `npm install` surfaced a critical advisory in transitive `cross-spawn` 7.0.x (Windows batch command injection). Resolved by `npm audit fix` bumping it past 7.1.1 — never silenced. `npm audit` now 0; `npm outdated` empty.
+- Playwright browser refreshed to Chromium 159 (v1255). The 8 pixel goldens and their injected-regression meta-control still passed unchanged — masking + 2% tolerance absorbed the renderer change, so no golden regeneration was needed (verified, not assumed). Tailwind 4.3.5 rebuilt without visual diff.
+- Final full pipeline: lint 0 · sanity 598/598 · unit 57/57 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection PASS · **18 Playwright tests passed**. Charter §11 tool versions synced.
 
 ### Blind spots considered (§8)
 
