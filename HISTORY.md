@@ -118,6 +118,40 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.3 — 2026-12-07 (patch: navigation usability — Drive Mode zoom + arrow jitter)
+
+### Bump rationale
+
+Patch bump 1.17.2 → 1.17.3, user report from the deployed app: *"in GPS map drive mode its very far away"* and *"the arrow is jittering as you move"*. Both were real code defects, not feel preferences. `APP_CACHE` **v41 → v42**. User-directed commit requested for the previous round; this round is staged for the same flow.
+
+### Root causes (proven from source, then rig)
+
+1. **Far away:** `tacticalMode` defaults to **1** (Drive Mode) at `18-state-store.js:30`, but only the *boot-with-fix-already-present* path (`46-app-init.js:29-31`) called `applyTacticalMode()` after `initMap()`. The common cold-start paths — watch first fix (`33-gps-tracking.js:83`), boot one-shots (`46-app-init.js:88,122`) and the processNodes rescue (`32-process-nodes.js:155`) — created the map at `initMap`'s **z14** and never entered Drive Mode. The button said Drive while the map sat at an overview. Fix: `initMap()` itself now calls `applyTacticalMode()` for Drive Mode at the end (`33-gps-tracking.js`, after the wheel listener), so every caller gets the street-level entry.
+2. **Arrow jitter:** every accepted COG fix wrote raw `gpsHeading` straight into `mapHeading` (`33-gps-tracking.js:262-263`). Ordinary ±2–3° GNSS noise was then chased by the 60 Hz lerp, rotating the map and the position arrow continuously. Fix: a **2.5° source-side deadband** (`MAP_ROT_DEADBAND_DEG` in `24-visual-loop.js`, applied at the COG accept branch) ignores sub-noise fixes; a real turn accumulates `hDelta` until it crosses the deadband and is then accepted by the existing gates — no response loss, no chasing.
+
+### Live rig proof (async GPS stub: one-shot errors, watch fixes alternate 200°/202.5° at 1 Hz)
+
+- Before: map opened at the z14 overview with a Drive Mode button.
+- After: **street-level tiles, 100 m scale bar**; `--hud-rot` and `--user-heading` both held constant at **-157°** across the alternating COG fixes (0° wobble), arrow upright. 0 red console errors.
+
+### Files touched
+
+`VERSION` → 1.17.3 · `package.json` · `sw.js` (APP_CACHE v42) · `src/app/33-gps-tracking.js` (mode entry + COG deadband) · `src/app/24-visual-loop.js` (deadband constant) · `src/app/manifest.json` (byte pin 770441) · `index.html` (generated, 858,033 bytes sha256 `5f7a6f57ac0dd1a0`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 3 new navigation pins) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+Full pipeline green after the fix: lint 0 · sanity **603/603** · unit 57/57 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection PASS · fluidity G0–G4 Perfection · 18 Playwright tests (axe 8 states 0 violations, pixel baseline + meta control, memory fixture bounded). `npm audit` 0.
+
+### Blind spots considered (§8)
+
+Races: the mode entry runs synchronously at map creation, before the rAF follow loop; the deadband reads/writes `mapHeading` on the 1 Hz GPS chain only. Leaks: none added. Coercion: `Math.abs(hDelta)` on wrap-normalized degrees; non-finite COG still gated upstream. Off-by-one: the deadband is inclusive (`<= 2.5°` ignored) — verified by the alternating 2.5° rig probe. Unhandled rejections: none added (sync writes). Perf: one extra comparison per GPS fix + one mode entry per map creation. A11y: unchanged surfaces; axe pin EMPTY. Visual compositing: no new transform writer — visual-audit inventory byte-stable, single `--hud-rot` writer preserved. Residual (documented, not hidden): calibrated-mag heading below 8 km/h is not deadbanded (a separate noisy-sensor path); device pass owed for real COG at driving speed.
+
+### PENDING (user device)
+
+Real-drive confirmation of the street-level Drive Mode start and a steady position arrow; second-boot v42 update path; standing PENDING list from 1.17.0–1.17.2.
+
+---
+
 ## 1.17.2 — 2026-12-07 (patch: full-tooling audit — honest catalog-match badge)
 
 ### Bump rationale

@@ -3330,6 +3330,7 @@ let delta = heading - state.lastHeading;
         const MAP_ROT_MAX_DEG_S = 30;         // rotation rate cap — planted feel; one
                                               // noisy COG fix moves the map ~0.5° before
                                               // the next fix corrects it
+        const MAP_ROT_DEADBAND_DEG = 2.5;      // 1.17.3: ignore sub-noise COG drift at the source (arrow/map jitter)
         const MAP_ROT_NEAR_CURRENT_DEG = 35;  // single-fix jump tolerance vs current rotation
         const MAP_ROT_SELF_CONSISTENT_DEG = 25; // repeat tolerance: a real turn sustains its
                                               // new course on the NEXT fix, a glitch does not
@@ -5387,7 +5388,17 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                                 // _prevCog still updates every fix so genuine
                                 // sustained turns build consistency.
                                 const _selfConsistentCapped = selfConsistent && Math.abs(hDelta) <= 90;
-                                if (state.mapHeading === null || Math.abs(hDelta) <= MAP_ROT_NEAR_CURRENT_DEG || _selfConsistentCapped) {
+                                // 1.17.3: source-side deadband. The old path wrote
+                                // RAW gpsHeading on every accepted fix, so ±2-3°
+                                // of ordinary COG noise was chased by the 60 Hz
+                                // lerp — the map AND the position arrow oscillated
+                                // continuously while driving. Sub-deadband noise
+                                // is ignored; a real turn accumulates hDelta until
+                                // it crosses the deadband and is then accepted
+                                // normally (no response loss, just no chasing).
+                                if (state.mapHeading !== null && Math.abs(hDelta) <= MAP_ROT_DEADBAND_DEG) {
+                                    state._cogSustainStreak = 0;
+                                } else if (state.mapHeading === null || Math.abs(hDelta) <= MAP_ROT_NEAR_CURRENT_DEG || _selfConsistentCapped) {
                                     state.mapHeading = gpsHeading;
                                     state._cogSustainStreak = 0;
                                 } else if (selfConsistent) {
@@ -5666,6 +5677,13 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.mapObj.setZoomAround(anchor, next, { animate: true });
             };
             state.mapObj.getContainer().addEventListener('wheel', _zoomWheel, { passive: false });
+            // 1.17.3: EVERY initMap caller must enter Drive Mode. The async
+            // paths (watch first fix, boot one-shots, processNodes rescue) used
+            // to leave the map at the z14 init zoom while tacticalMode already
+            // defaulted to 1 — the driver saw an overview map with a Drive Mode
+            // button. Only the "GPS fixed before boot" path called
+            // applyTacticalMode. Entering here makes all paths consistent.
+            if (state.tacticalMode > 0 && state.isMapLocked) window.applyTacticalMode();
 // 1.16.10 (rev): pinch zoom is PIN-ANCHORED and COMMIT-ONLY. The wheel handler
 // above fixed the desktop path; on the phone the zoom gesture is a PINCH, and
 // Leaflet's own TouchZoom (disabled via touchZoom:false) scales around the

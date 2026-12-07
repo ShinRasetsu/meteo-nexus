@@ -710,7 +710,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v41'", "sw.js APP_CACHE v41 — 1.17.2 honest catalog-match badge (consciously revised per §1.6: v40 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v42'", "sw.js APP_CACHE v42 — 1.17.3 navigation usability fixes (consciously revised per §1.6: v41 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -865,7 +865,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v41", "sw.js 1.17.2: APP_CACHE v41 — the catalog-badge shell needs a new cache key or the deployed v40 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v42", "sw.js 1.17.3: APP_CACHE v42 — the navigation-fix shell needs a new cache key or the deployed v41 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1243,6 +1243,10 @@ assertIncludes(html, "_toastEl.appendChild(document.createTextNode(message));", 
 assertIncludes(html, "p.icon || 'fa-circle-info'", "1.16.7: leading kind icon — color was the only kind signal on a color-vision-dependent surface");
 // Fullscreen Escape parity.
 assertIncludes(html, "!APP_MODAL_IDS.some(_appModalVisible) && state.focusedSection", "1.16.7: Escape exits section fullscreen (modals + Aero focus had it; sec-telemetry/map/intel trapped keyboard users behind a 44px icon; modals win when both are open)");
+// 1.17.3: navigation usability fixes (user report: far map + jittering arrow).
+assertIncludes(html, "if (state.tacticalMode > 0 && state.isMapLocked) window.applyTacticalMode();", "1.17.3: every async initMap path enters Drive Mode (z17 street-level), not the z14 init overview");
+assertIncludes(html, "const MAP_ROT_DEADBAND_DEG = 2.5;", "1.17.3: source-side COG deadband stops the map/arrow chasing GNSS noise");
+assertIncludes(html, "Math.abs(hDelta) <= MAP_ROT_DEADBAND_DEG", "1.17.3: sub-deadband COG fixes are ignored at the source");
 // 1.17.2: local catalog results are exact variant+amenity+hour matches —
 // never label them with the OSM-fallback "BRAND MATCH" term.
 assertIncludes(html, "CATALOG MATCH", "1.17.2: local station results carry an honest catalog-match badge");

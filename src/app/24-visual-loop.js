@@ -100,6 +100,7 @@
         const MAP_ROT_MAX_DEG_S = 30;         // rotation rate cap — planted feel; one
                                               // noisy COG fix moves the map ~0.5° before
                                               // the next fix corrects it
+        const MAP_ROT_DEADBAND_DEG = 2.5;      // 1.17.3: ignore sub-noise COG drift at the source (arrow/map jitter)
         const MAP_ROT_NEAR_CURRENT_DEG = 35;  // single-fix jump tolerance vs current rotation
         const MAP_ROT_SELF_CONSISTENT_DEG = 25; // repeat tolerance: a real turn sustains its
                                               // new course on the NEXT fix, a glitch does not
