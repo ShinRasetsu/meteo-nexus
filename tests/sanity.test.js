@@ -710,7 +710,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v44'", "sw.js APP_CACHE v44 — 1.17.5 zoom scale chip + auto-zoom removal (consciously revised per §1.6: v43 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v45'", "sw.js APP_CACHE v45 — 1.17.6 dark cartography basemap (consciously revised per §1.6: v44 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -865,7 +865,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v44", "sw.js 1.17.5: APP_CACHE v44 — the zoom-scale shell needs a new cache key or the deployed v43 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v45", "sw.js 1.17.6: APP_CACHE v45 — the dark-basemap shell needs a new cache key or the deployed v44 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1260,6 +1260,11 @@ assertIncludes(html, "state.mapObj.on('zoom', _showZoomScale);", "1.17.5: chip u
 assertIncludes(html, "state.mapObj.on('zoomend', _showZoomScale);", "1.17.5: chip also updates on zoomend (fractional pinch + fitBounds)");
 assertIncludes(html, "_zoomChipTimer: null, _zoomChipText: '',", "1.17.5: chip timer + text cache pre-declared (hidden-class + key-guard)");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
+// 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
+assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.6: basemap stays keyless OSM standard (the CartoDB swap was rig-rejected: 'API KEY REQUIRED')");
+assertIncludes(html, "body.night .leaflet-tile-pane { filter: brightness(0.7) saturate(0.85); }", "1.17.6: night only dims the map gently for glare — road-over-land order preserved");
+assert(!html.includes(".leaflet-tile-pane { filter: invert") && !html.includes(".leaflet-tile-pane{filter:invert"), "1.17.6: the invert(100%) tile-pane rule is gone (it made roads darker than the ground and distorted radar colors)");
+assert(!html.includes("basemaps.cartocdn.com"), "1.17.6: no keywalled CartoDB origin remains in shell, prefetcher, SW, or CSP");
 // 1.17.2: local catalog results are exact variant+amenity+hour matches —
 // never label them with the OSM-fallback "BRAND MATCH" term.
 assertIncludes(html, "CATALOG MATCH", "1.17.2: local station results carry an honest catalog-match badge");

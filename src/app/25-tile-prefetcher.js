@@ -34,6 +34,9 @@
                     zooms.forEach(z => {
                         const x = lon2tile(coord.lng || coord.lon, z);
                         const y = lat2tile(coord.lat, z);
+                        // 1.17.6: unchanged OSM host — the CartoDB swap was
+                        // rig-rejected ("API KEY REQUIRED" tiles). Prefetch
+                        // keeps building the same URLs the map displays.
                         const s = ['a', 'b', 'c'][Math.abs(x + y) % 3];
                         for(let dx = -1; dx <= 1; dx++) { for(let dy = -1; dy <= 1; dy++) { tileSet.add(`https://${s}.tile.openstreetmap.org/${z}/${x+dx}/${y+dy}.png`); } }
                     });

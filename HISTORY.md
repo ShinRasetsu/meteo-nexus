@@ -118,6 +118,54 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.6 — 2026-12-08 (patch: map legibility — the invert dark-map hack retired; true-color tiles)
+
+### Bump rationale
+
+Patch bump 1.17.5 → 1.17.6, user report + standard: *"the map is too dark its very hard to follow during day and night the road must be very visible"*, under the directive *"military grade in terms of accuracy, practical, concise... this app shouldn't have compromise"*. The dark map was exactly such a compromise: a CSS hack standing in for cartography. `APP_CACHE` **v44 → v45**. No commit made — charter §1.2.
+
+### Root cause (proven from source, then pixels)
+
+Since 1.3.3 the tile pane carried `filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(105%)` (night: brightness 78%) to fake a dark theme over the LIGHT OSM tiles. Inversion flips every value: the white road fill became **near-black on the darkened ground** — the one feature the driver must follow was the darkest thing on the map. And because the RainViewer radar overlay tiles share `.leaflet-tile-pane`, the same filter silently distorted radar colors away from the palette the legend is built from. A monotonic filter can never fix this (it preserves the road-darker-than-land ordering); only true-color rendering can.
+
+### Attempted and REJECTED with evidence (probe doctrine)
+
+A CartoDB Dark Matter basemap swap was implemented first (dark style, light roads by design) across layer, prefetcher, SW matcher and CSP. The rig screenshot showed the tiles themselves answering **"API KEY REQUIRED"** — the keyless assumption failed on first real call. Fully reverted (layer, prefetcher URLs, SW hostname, CSP default-src/connect-src, preconnect); a sanity negative guard now forbids any `basemaps.cartocdn.com` trace in the shell. OSM standard stays: keyless, honest, and — rendered true-color — the most legible option.
+
+### Changes
+
+- **Day: no filter at all** — the tiles render their real colors; roads (white, dark-cased) are the brightest map feature. `filter: none` verified computed in-rig.
+- **Night: `brightness(0.7) saturate(0.85)`** (was 0.78 inside the invert stack) — a monotonic whole-pane dim for glare only; dimming preserves the road-over-land order by construction. The whole-pane 800 ms transition is unchanged.
+- **Radar color fidelity restored** as a side effect: the overlay now renders its true palette, so `#radar-legend` (built from `RADAR_CORE_PALETTE`) finally matches what is rendered.
+- The basemap, prefetcher URLs, SW tile-cache matching and CSP are byte-unchanged from 1.17.5 (the rejected swap left zero residue).
+
+### Live rig proof (390×844 2×, async GPS stub, real night at the pin — 00:39 PHT, `body.night` active at boot)
+
+- Tiles: 35 OSM tiles across a/b/c hosts; console only the documented favicon 404 — **0 app red errors**.
+- Screenshots read, not assumed: **day** (`filter: none`) map mean luma **202.5** — white roads, readable street labels, unmistakable route line; **night** (`brightness(0.7)`) mean luma **144.0** (exactly 0.71×) — the road network still clearly visible in the capture.
+- Measurement honesty: the first "day" capture was in fact the app's own night state (the moon icon in the card was the tell; both captures measured an identical 144 until the class was forced off) — the day/night pair above is from the corrected run.
+- Pixel goldens: 18/18 Playwright tests pass (the fixture masks the tile pane; the HUD chrome is unchanged).
+
+### Files touched
+
+`VERSION` → 1.17.6 · `package.json` · `sw.js` (APP_CACHE v45) · `src/index.template.html` (day rule removed → documented; night dim 0.85→0.7; CSP/preconnect restored) · `src/app/33-gps-tracking.js` (tile layer comment + true-color contract) · `src/app/25-tile-prefetcher.js` (URLs unchanged, comment updated) · `src/app/manifest.json` (byte pin 774925) · `index.html` (generated, 864,780 bytes sha256 `70061200a6752015`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 4 new pins incl. TWO negative guards: no invert rule, no CartoDB residue) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+Full pipeline green: lint 0 · sanity **618/618** · unit 57/57 · 11 scanners · verify 35/35 · precheck (`build:app:check` OK, Tailwind fresh) · unified 40 checks + Perfection PASS · fluidity G0–G4 Perfection · **18/18 Playwright tests** (axe 8 states 0 violations, pixel baseline + meta control, memory fixture 80 ms long task, heap +1.05 MB, DOM stable).
+
+**Self-caught fault, recorded honestly:** the first version of the "no invert" sanity guard matched the prose in my own explanatory comments (`invert(100%)` appears in the retirement rationale text) and failed the build — tightened to match the actual CSS rule shape (`.leaflet-tile-pane { filter: invert`), then green. The guard is strict on code, blind to prose, by design.
+
+### Blind spots considered (§8)
+
+Races: the night class is app-driven at fetch cadence; the dim is a single CSS rule on one pane, no JS writes. Leaks: none (one rule removed, one rule retuned). Coercion: none (pure CSS). Off-by-one: n/a. Unhandled rejections: none. Perf: strictly less work — one filter chain removed in day mode (no per-frame cost either way; filters are compositor-side). A11y: brighter map improves contrast for everyone; axe pin stays EMPTY. Visual compositing: no transform writer touched; visual-audit inventory byte-stable; the removed filter also un-distorts the radar overlay (SCREEN-LOCKED legend now truth-matched). Residual (documented, not hidden): the map is light in a dark HUD — a deliberate legibility-over-aesthetics call per the user's directive; if a true dark style is ever wanted, it requires a keyless dark provider or self-hosted tiles (CartoDB now keywalled; MapLibre GL remains the documented future major). Real-device pass owed for daylight glare and true night riding.
+
+### PENDING (user device)
+
+Daylight and true-night road legibility on the phone; radar overlay colors against a real rain event (now truth-matched by construction); second-boot v45 update path; standing PENDING list from 1.17.0–1.17.5.
+
+---
+
 ## 1.17.5 — 2026-12-08 (patch: zoom/scale readout + the auto-zoom-out removed)
 
 ### Bump rationale

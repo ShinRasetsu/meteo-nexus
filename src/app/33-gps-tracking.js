@@ -727,6 +727,17 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // counter-rotates this pane by +heading alongside the popup pane.
             const uprightPane = state.mapObj.createPane('uprightPane');
             uprightPane.style.zIndex = 590;
+            // 1.17.6: TRUE-COLOR CARTOGRAPHY — no darkening filter on the tile
+            // pane. The old invert(100%) CSS hack on these light OSM tiles
+            // turned the WHITE roads near-black on the dark background: the
+            // road the driver must follow was the darkest thing on the map
+            // ("the map is too dark... the road must be very visible"). The
+            // map now renders its real colors — roads are the BRIGHTEST map
+            // feature, day and night (night only dims the whole pane gently
+            // for glare; dimming preserves the road-over-land order). A
+            // CartoDB Dark Matter swap was attempted first and rig-REJECTED:
+            // its tiles answered "API KEY REQUIRED" (probe doctrine — caught
+            // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
                 detectRetina: true, keepBuffer: 8, updateWhenIdle: false, updateWhenZooming: true, updateInterval: 25

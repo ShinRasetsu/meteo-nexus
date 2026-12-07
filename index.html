@@ -224,14 +224,31 @@ them for instant render on every later boot. -->
             border: 0 !important;
             white-space: nowrap !important;
         }
-        .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(105%); }
+        /* 1.17.6: the invert(100%) hue-rotate(180deg) dark-map hack is RETIRED.
+           It inverted the LIGHT OSM basemap to fake a dark theme — which also
+           inverted the ROADS: white road fill became near-black on the dark
+           background, so the road the driver must follow was the darkest
+           thing on the map (user report: "the map is too dark... the road
+           must be very visible"). The tiles now render their TRUE colors —
+           roads are the brightest map feature, day and night; any global
+           filter is monotonic, so it can never again make roads darker than
+           the land they sit on. The night rule below dims the whole pane
+           gently for glare only. Removing the filter also stops it from
+           distorting the RainViewer radar overlay tiles (they share this
+           pane — the radar legend is built from the raw palette and now
+           matches what is actually rendered). A CartoDB Dark Matter basemap
+           swap was attempted first and rig-REJECTED: its tiles answered
+           "API KEY REQUIRED" (probe doctrine — caught before ship). */
         .smooth-glide { will-change: transform; transform: translateZ(0); }
 
         /* Night mode — toggled on body.night when is_day=0. Preserves night vision by
-           dimming HUD chrome + intensifying map dark filter. Transitions over 800ms so
-           the day→night swap doesn't flash the driver. */
+           dimming HUD chrome + GENTLY dimming the map for glare (1.17.6: the
+           old rule belonged to the retired invert hack; a monotonic dim
+           keeps the white roads the brightest feature of the pane while
+           cutting post-dark glare ~30%). Transitions over 800ms so the
+           day→night swap doesn't flash the driver. */
         body.night .hud-card { filter: brightness(0.72) saturate(0.85); }
-        body.night .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(78%) contrast(115%); }
+        body.night .leaflet-tile-pane { filter: brightness(0.7) saturate(0.85); }
         body.night header, body.night footer { filter: brightness(0.7); }
         body.night .text-brand-teal { filter: brightness(0.85); }
         body.night .text-brand-red  { filter: brightness(0.85); }
@@ -3937,6 +3954,9 @@ let delta = heading - state.lastHeading;
                     zooms.forEach(z => {
                         const x = lon2tile(coord.lng || coord.lon, z);
                         const y = lat2tile(coord.lat, z);
+                        // 1.17.6: unchanged OSM host — the CartoDB swap was
+                        // rig-rejected ("API KEY REQUIRED" tiles). Prefetch
+                        // keeps building the same URLs the map displays.
                         const s = ['a', 'b', 'c'][Math.abs(x + y) % 3];
                         for(let dx = -1; dx <= 1; dx++) { for(let dy = -1; dy <= 1; dy++) { tileSet.add(`https://${s}.tile.openstreetmap.org/${z}/${x+dx}/${y+dy}.png`); } }
                     });
@@ -5872,6 +5892,17 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // counter-rotates this pane by +heading alongside the popup pane.
             const uprightPane = state.mapObj.createPane('uprightPane');
             uprightPane.style.zIndex = 590;
+            // 1.17.6: TRUE-COLOR CARTOGRAPHY — no darkening filter on the tile
+            // pane. The old invert(100%) CSS hack on these light OSM tiles
+            // turned the WHITE roads near-black on the dark background: the
+            // road the driver must follow was the darkest thing on the map
+            // ("the map is too dark... the road must be very visible"). The
+            // map now renders its real colors — roads are the BRIGHTEST map
+            // feature, day and night (night only dims the whole pane gently
+            // for glare; dimming preserves the road-over-land order). A
+            // CartoDB Dark Matter swap was attempted first and rig-REJECTED:
+            // its tiles answered "API KEY REQUIRED" (probe doctrine — caught
+            // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
                 detectRetina: true, keepBuffer: 8, updateWhenIdle: false, updateWhenZooming: true, updateInterval: 25
