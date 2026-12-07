@@ -29,6 +29,7 @@
             statusIcon: document.getElementById('status-icon'), statusText: document.getElementById('status-text'),
             tacticalBtn: document.getElementById('tactical-btn'), radarOverlayBtn: document.getElementById('radar-overlay-btn'), gmapsPasteBtn: document.getElementById('gmaps-paste-btn'),
             radarLegend: document.getElementById('radar-legend'),
+            zoomScaleChip: document.getElementById('zoom-scale-chip'), zoomScaleText: document.getElementById('zoom-scale-text'),
             secMap: document.getElementById('sec-map'), secTelemetry: document.getElementById('sec-telemetry'),
             secIntel: document.getElementById('sec-intel'),
             modals: { custom: document.getElementById('custom-modal'), fuelSettings: document.getElementById('fuel-settings-modal'), magCal: document.getElementById('magcal-modal') },

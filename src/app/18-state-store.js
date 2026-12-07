@@ -35,9 +35,8 @@
             // 1.13.2: recenter-chain timers (were ad-hoc; F4-1.4.1b tracked these
             // from the start but never declared them).
             _recenterTimer: null, _recenterLockTimer: null, _recenterDeadline: null,
-            // 1.17.4: Google-style navigation zoom auto-return timer + the
-            // "zoom is app-managed" flag (cleared by a manual gesture).
-            _navZoomTimer: null, _navZoomAuto: true,
+            // 1.17.5: zoom-feedback chip timer + text cache (screen-locked scale readout).
+            _zoomChipTimer: null, _zoomChipText: '',
             // 1.14.1: verdict-coord scratch — the coords the CURRENT payload was
             // fetched for; the radar displacement gate compares restored samples
             // against these, not against Date-of-sample (a fresh-but-25km-back

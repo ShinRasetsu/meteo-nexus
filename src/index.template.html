@@ -738,6 +738,19 @@ grid inside #sec-telemetry, not the page landmark. -->
         
         <div class="map-wrapper w-full relative h-[450px] md:h-[600px] rounded-xl border-4 border-surface-700 z-0 bg-[#111111] overflow-hidden">
             <div id="hud-map" class="absolute top-[-25%] left-[-25%] w-[150%] h-[150%] origin-center"></div>
+
+            <!-- 1.17.5: zoom / ground-scale readout. Leaflet's own scale control
+                 lives INSIDE #hud-map, which is 150% oversized and CSS-rotated
+                 in Drive Mode — rig-measured, its line sits outside the visible
+                 map-wrapper and tilts with the map, so it cannot answer "how
+                 far am I zoomed?". This chip is a SCREEN-LOCKED sibling of
+                 #hud-map (a child would inherit the rotation). It appears on
+                 every zoom event, holds 3.5 s, then hides. -->
+            <div id="zoom-scale-chip" aria-live="polite" aria-atomic="true" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[1000] hidden pointer-events-none overlay-safe">
+                <div class="bg-surface-900/90 border border-brand-teal/50 rounded-lg px-2 py-1 shadow-lg backdrop-blur-md font-mono text-[10px] md:text-xs font-bold tracking-widest text-brand-teal">
+                    <span id="zoom-scale-text">Z18 · -- M</span>
+                </div>
+            </div>
             
             <div class="absolute top-4 left-4 z-[1000] flex flex-wrap gap-2 pointer-events-none max-w-[60%] overlay-safe">
                 <div class="bg-surface-900/90 border border-surface-700 px-3 py-1.5 rounded-lg flex items-center gap-2 shadow-lg backdrop-blur-md pointer-events-auto">

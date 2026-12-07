@@ -431,9 +431,6 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 const rlat = state.visual.lat != null ? state.visual.lat : state.autoCoords.lat;
                 const rlon = state.visual.lon != null ? state.visual.lon : state.autoCoords.lon;
                 state.mapObj.panTo([rlat, rlon], { animate: true, duration: 0.5 });
-                // 1.17.4: after a browse/overview the Google model returns to
-                // the driving framing; re-arm the (cleared-on-drag) timer.
-                armNavZoomReturn();
             }
         }
         window.recenterNow = function() {
@@ -443,52 +440,26 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
             relockDriveMode();
         };
 
-        // 1.17.4 (Google Maps role model): Drive Mode frames the road, not the
-        // whole city. Closer at low speed, wider at highway speed. A manual
-        // zoom-out is an overview gesture — after 5 s of no gesture while still
-        // locked the map returns here (Map Mode stays free-zoom by design).
-        const driveZoomTarget = () => {
-            const s = state.currentSpeed || 0;
-            return s < 40 ? 18 : (s < 80 ? 17 : 16);
-        };
-        function clearNavZoomTimer() {
-            if (state._navZoomTimer) { clearTimeout(state._navZoomTimer); state._navZoomTimer = null; }
-        }
-        // A manual zoom-out is an "overview" gesture. Google navigation holds
-        // it briefly, then returns to the driving view once the driver stops
-        // touching the map. Only armed while GPS-locked in Drive Mode; Map
-        // Mode and drag-browse keep their free-zoom semantics.
-        function armNavZoomReturn() {
-            if (state.tacticalMode < 1 || !state.isMapLocked || !state.autoCoords) return;
-            state._navZoomAuto = false;
-            if (state._navZoomTimer) clearTimeout(state._navZoomTimer);
-            state._navZoomTimer = setTimeout(() => {
-                state._navZoomTimer = null;
-                if (state.tacticalMode < 1 || !state.isMapLocked || !state.autoCoords || !state.mapObj) return;
-                const z = driveZoomTarget();
-                if (Math.abs(state.mapObj.getZoom() - z) < 0.5) return;
-                const clat = state.visual.lat !== null ? state.visual.lat : state.autoCoords.lat;
-                const clon = state.visual.lon !== null ? state.visual.lon : state.autoCoords.lon;
-                state.mapObj.setZoomAround([clat, clon], z, { animate: true });
-                state._navZoomAuto = true;
-            }, 5000);
-        }
+        // 1.17.5: the 1.17.4 speed-based zoom + auto-return is REMOVED. It was
+        // an inferred "Google parity" behaviour, NOT a user requirement, and
+        // it contradicted the documented free-zoom Drive Mode contract
+        // (1.12.0): at speed the target fell to z16, so the map zoomed OUT on
+        // its own, and a manual overview was overridden after 5 s. Drive Mode
+        // now opens at one close framing and NEVER changes zoom by itself —
+        // only the driver's gesture or a genuine navigation start moves it.
+        const DRIVE_ENTRY_ZOOM = 18;
 
         window.applyTacticalMode = function() {
             if (!state.mapObj) return;
             if (state.tacticalMode > 0) {
                 state.isMapLocked = true;
                 if (state.scaleCtrl) state.scaleCtrl.addTo(state.mapObj);
-                // DRIVE MODE — heading-up, GPS-locked, continuous pinch zoom.
-                // 1.17.4: frame the ROAD, not the whole city — speed-aware entry
-                // zoom (z18 in town / z17 suburban / z16 at highway speed),
-                // the Google Maps navigation model. Any armed manual-zoom
-                // auto-return is cancelled by this fresh entry. The
+                // DRIVE MODE — heading-up, GPS-locked, free pinch zoom.
+                // 1.17.5: one close, fixed entry framing (z18). No speed
+                // ladder, no timed auto-return — zoom is the driver's. The
                 // DRIVE_NORTH_Z threshold still eases rotation to north-up if
                 // the driver zooms well out.
-                clearNavZoomTimer();
-                state._navZoomAuto = true;
-                const targetZoom = driveZoomTarget();
+                const targetZoom = DRIVE_ENTRY_ZOOM;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
                 updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
                 if (state.visual.lat !== null) {
@@ -519,7 +490,6 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
             } else {
                 // MAP MODE — north-up, free pan/zoom, route fit-bounds.
                 state.isMapLocked = false;
-                clearNavZoomTimer();
                 if (state.scaleCtrl) state.scaleCtrl.remove();
                 // Reset also clears the popup + upright pane counter-rotation —
                 // previously the panes kept the stale rotate(lastHeading) after
@@ -587,9 +557,41 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                        state.visual.lon !== null ? state.visual.lon : state.autoCoords.lon]
                     : state.mapObj.containerPointToLatLng(state.mapObj.mouseEventToContainerPoint(e));
                 state.mapObj.setZoomAround(anchor, next, { animate: true });
-                armNavZoomReturn();
             };
             state.mapObj.getContainer().addEventListener('wheel', _zoomWheel, { passive: false });
+            // 1.17.5: screen-locked zoom/ground-scale feedback. Leaflet's own
+            // scale control is a child of the 150%-oversized, CSS-rotated
+            // #hud-map (rig-measured OUTSIDE the visible wrapper and tilted),
+            // so it cannot tell the driver how far they zoomed. This reads
+            // Leaflet's own projection: metres across 100 container px at the
+            // current zoom (the same basis Leaflet's scale control uses).
+            // Writes are key-guarded and event-cadence only — never per frame.
+            const _showZoomScale = () => {
+                if (!DOM.zoomScaleChip || !DOM.zoomScaleText || !state.mapObj) return;
+                const map = state.mapObj;
+                const size = map.getSize();
+                const cx = size.x / 2, cy = size.y / 2;
+                const a = map.containerPointToLatLng(L.point(cx - 50, cy));
+                const b = map.containerPointToLatLng(L.point(cx + 50, cy));
+                const metres = map.distance(a, b);
+                if (!Number.isFinite(metres) || metres <= 0) return;
+                const scaleTxt = metres >= 1000
+                    ? (metres / 1000).toFixed(metres >= 10000 ? 0 : 1) + ' KM'
+                    : (Math.round(metres / 10) * 10) + ' M';
+                const txt = 'Z' + (Math.round(map.getZoom() * 10) / 10) + ' · ' + scaleTxt;
+                if (txt !== state._zoomChipText) {
+                    updateText(DOM.zoomScaleText, txt);
+                    state._zoomChipText = txt;
+                }
+                DOM.zoomScaleChip.classList.remove('hidden');
+                if (state._zoomChipTimer) clearTimeout(state._zoomChipTimer);
+                state._zoomChipTimer = setTimeout(() => {
+                    state._zoomChipTimer = null;
+                    if (DOM.zoomScaleChip) DOM.zoomScaleChip.classList.add('hidden');
+                }, 3500);
+            };
+            state.mapObj.on('zoom', _showZoomScale);
+            state.mapObj.on('zoomend', _showZoomScale);
             // 1.17.3: EVERY initMap caller must enter Drive Mode. The async
             // paths (watch first fix, boot one-shots, processNodes rescue) used
             // to leave the map at the z14 init zoom while tacticalMode already
@@ -685,7 +687,6 @@ state.mapObj.getContainer().addEventListener('pointermove', (e) => {
     _pinch.lastZoom = target;
     const mid = { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 };
     state.mapObj.setZoomAround(_pinchAnchor(mid.x, mid.y), target, { animate: true });
-    armNavZoomReturn(); // 1.17.4: manual zoom -> brief overview, then Google-style return
 }, { passive: false });
 const _pinchEnd = (e) => {
     if (!_pinch.pts.has(e.pointerId)) return;
@@ -714,7 +715,6 @@ const _pinchEnd = (e) => {
             const target = Math.round(_pinch.startZoom + Math.log2(dist / startDist));
             const mid = { x: (both[0].x + both[1].x) / 2, y: (both[0].y + both[1].y) / 2 };
             state.mapObj.setZoomAround(_pinchAnchor(mid.x, mid.y), target, { animate: true });
-            armNavZoomReturn(); // 1.17.4: manual zoom -> brief overview, then Google-style return
         }
     }
 };
@@ -746,9 +746,6 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 if (state._recenterLockTimer) { clearTimeout(state._recenterLockTimer); state._recenterLockTimer = null; }
                 state._recenterDeadline = null;
                 state.isMapLocked = false;
-                // 1.17.4: a drag is a browse gesture — cancel any armed nav-zoom
-                // auto-return so the map never snaps zoom mid-pan.
-                clearNavZoomTimer();
                 // Dragging must NOT rotate the map. The map's rotation is purely
                 // heading-driven (smoothVisualsLoop writes rotate(-heading) when
                 // isMapLocked && tacticalMode>=1). During a drag isMapLocked=false,

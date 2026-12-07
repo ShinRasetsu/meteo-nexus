@@ -118,6 +118,45 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.5 — 2026-12-08 (patch: zoom/scale readout + the auto-zoom-out removed)
+
+### Bump rationale
+
+Patch bump 1.17.4 → 1.17.5, user report + challenge: *"add a scale when the user Zoom so that i would know the desired zoom"* and *"in the drive mode it zoom out automatically? why is that? why do you think we needed that?"*. The first is a feature; the second was a valid criticism of 1.17.4's over-reach, and the behaviour is REMOVED, not defended. `APP_CACHE` **v43 → v44**. No commit made — charter §1.2.
+
+### Why the scale was missing (measured, not assumed)
+
+The app already created `L.control.scale(...)` — but it attaches INSIDE `#hud-map`, which is **150% oversized** (`top:-25% left:-25% w-[150%] h-[150%]`) and CSS-rotated in Drive Mode. Rig-measured at the pin: the scale line's bounding rect sat **outside** the visible `.map-wrapper` (y=968 vs wrapper y=1133) and inherited the map's rotation matrix. The control existed and updated, but the driver could never see it — the feature was effectively absent.
+
+### Changes
+
+- **Screen-locked zoom/scale chip** (`#zoom-scale-chip` / `#zoom-scale-text`, template + DOM cache): a sibling of `#hud-map` at bottom-center, so it NEVER rotates (verified computed `transform: none`) and always sits inside the visible wrapper. Appears on every `zoom`/`zoomend` event (wheel, pinch commits, fitBounds — every zoom source), shows the Leaflet zoom level + ground scale computed from Leaflet's own projection (metres across 100 container px — the same basis Leaflet's scale control uses), holds **3.5 s**, then hides. `aria-live="polite"`; writes key-guarded (`_zoomChipText`), event-cadence only — never per frame.
+- **Auto-zoom-out REMOVED (the 1.17.4 over-reach):** `driveZoomTarget()` speed ladder and `armNavZoomReturn()` deleted entirely; Drive Mode now enters at one close fixed zoom (`DRIVE_ENTRY_ZOOM = 18`). The map never changes zoom on its own — only the driver's gesture or a genuine navigation start (the 1.17.4 re-frame fix, kept) moves it. `_navZoomTimer`/`_navZoomAuto` state fields removed; `relockDriveMode` keeps its 1.13.2 no-`setView` contract again.
+
+### Live rig proof (390×844 2×, async GPS stub, one-shot errors + 1 Hz watch fixes)
+
+- Entry: z18, chip read **"Z18 · 60 M"** and auto-hid after the 3.5 s hold (no zoom gesture → hidden by default; 18/18 Playwright pixel tests unchanged).
+- Three wheel-outs → chip visible: **"Z17 · 120 M"**, `chipInsideWrap: true`, `chipTransform: none`; after 5 s idle → chip hidden AND **tiles unchanged (`{18:35, 19:30}`)** — the map stayed at the driver's zoom. No automatic return.
+- Console: only the documented favicon 404 — **0 app red errors**.
+
+### Files touched
+
+`VERSION` → 1.17.5 · `package.json` · `sw.js` (APP_CACHE v44) · `src/app/33-gps-tracking.js` (chip + removals) · `src/app/20-dom-refs.js` (2 cache entries) · `src/app/18-state-store.js` (chip fields replace nav-zoom fields) · `src/index.template.html` (chip markup) · `src/app/manifest.json` (byte pin 773831) · `index.html` (generated, 862,463 bytes sha256 `0addbab315073a7d`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 8 new pins incl. a NEGATIVE guard that the auto-zoom machinery stays out) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+Full pipeline green: lint 0 · sanity **614/614** · unit 57/57 · 11 scanners · verify 35/35 · precheck (`build:app:check` OK, Tailwind fresh) · unified 40 checks + Perfection PASS · fluidity G0–G4 Perfection · **18/18 Playwright tests** (axe 8 states 0 violations, pixel baseline + meta control, memory fixture 86 ms long task — under the 100 ms bound; heap +1.05 MB, DOM stable).
+
+### Blind spots considered (§8)
+
+Races: the chip writes on Leaflet's zoom event chain (user-cadence); the hide timer is single-owner, re-armed per event, and `classList` writes are idempotent. Leaks: one tracked timer, cleared on re-arm; no listeners added beyond the two Leaflet event bindings at map creation. Coercion: `metres` is `Number.isFinite`-gated before any formatting; zoom text cached so identical zooms write nothing. Off-by-one: rounding to nearest 10 m / 0.1 zoom is display-only. Unhandled rejections: none added. Perf: two `containerPointToLatLng` + one `distance` per zoom event (gesture cadence), zero per-frame work. A11y: `aria-live=polite`, `pointer-events-none`, axe pin stays EMPTY. Visual compositing: the chip is a SCREEN-LOCKED sibling (computed transform `none` rig-proven); visual-audit inventory unchanged; pixel goldens unchanged (chip hidden at rest). Residual (documented, not hidden): the scale reads metres per 100 Leaflet container px — on the 150% container that is ~66 visible px, so the number is the map-space scale (same basis as Leaflet's own control), not a screen-ruler; and the speed ladder is gone, so highway drivers who want a wider view must zoom out manually (their zoom now sticks — the requested behavior).
+
+### PENDING (user device)
+
+Real-drive check of the chip legibility while moving and the 3.5 s hold; confirm no unwanted zoom changes anywhere; second-boot v44 update path; standing PENDING list from 1.17.0–1.17.4.
+
+---
+
 ## 1.17.4 — 2026-12-07 (patch: Google-style navigation framing — closer, speed-aware, re-framed on start)
 
 ### Bump rationale
