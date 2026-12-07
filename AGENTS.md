@@ -305,7 +305,7 @@ From HISTORY.md "How to bump version in a new session":
 - No new fetch/Worker/URL origin without a CSP meta entry - let audit:csp
   confirm, but manual review beats the scanner catching it last.
 
-## 11. Reference numbers (verified v1.17.3, 2026-12-07)
+## 11. Reference numbers (verified v1.17.4, 2026-12-07)
 
  - sanity.test.js - 598 substring assertions / 0 failing (incl. 4 negative-pair
   removals: sec-plot, altimeter+rel-angle, CRS/TAL, Regime/Spread/Brier+NO ROUTE;
@@ -469,9 +469,9 @@ From HISTORY.md "How to bump version in a new session":
   (10 toggle cycles, post-GC heap <3 MB, DOM growth <80, no long task >100 ms).
   Golden PNGs: tests/pixel-baseline.spec.js-snapshots/ (8 files, regenerated
   deliberately with --update-snapshots). Axe pin EMPTY since 1.15.0.
- - index.html - ~12116 lines / ~858 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1061-12092 (~768 KB)
+ - index.html - ~12171 lines / ~861 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1061-12147 (~772 KB)
  - worker.js - 316 lines; sw.js - 528 lines; fuel-stations.js - ~430 lines (open-now engine added)
- - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 770441); scripts/build-app.mjs is the only writer of index.html
+ - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 773874); scripts/build-app.mjs is the only writer of index.html
 - ESLint - ecmaVersion 2022 (eslint.config.js:32,46); no-empty with
   allowEmptyCatch:false (eslint.config.js:19). Toolchain current as of 2026-12-06:
   eslint 10.16.0, globals 17.15.0, @eslint/js 10.0.1, @playwright/test 1.65.2

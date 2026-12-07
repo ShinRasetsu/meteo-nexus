@@ -710,7 +710,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v42'", "sw.js APP_CACHE v42 — 1.17.3 navigation usability fixes (consciously revised per §1.6: v41 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v43'", "sw.js APP_CACHE v43 — 1.17.4 Google-style navigation framing (consciously revised per §1.6: v42 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -865,7 +865,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v42", "sw.js 1.17.3: APP_CACHE v42 — the navigation-fix shell needs a new cache key or the deployed v41 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v43", "sw.js 1.17.4: APP_CACHE v43 — the navigation-framing shell needs a new cache key or the deployed v42 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1247,6 +1247,13 @@ assertIncludes(html, "!APP_MODAL_IDS.some(_appModalVisible) && state.focusedSect
 assertIncludes(html, "if (state.tacticalMode > 0 && state.isMapLocked) window.applyTacticalMode();", "1.17.3: every async initMap path enters Drive Mode (z17 street-level), not the z14 init overview");
 assertIncludes(html, "const MAP_ROT_DEADBAND_DEG = 2.5;", "1.17.3: source-side COG deadband stops the map/arrow chasing GNSS noise");
 assertIncludes(html, "Math.abs(hDelta) <= MAP_ROT_DEADBAND_DEG", "1.17.3: sub-deadband COG fixes are ignored at the source");
+// 1.17.4: Google Maps role model — navigation framing + auto-return.
+assertIncludes(html, "return s < 40 ? 18 : (s < 80 ? 17 : 16);", "1.17.4: speed-aware Drive Mode zoom (z18 in town / z17 suburban / z16 highway)");
+assertIncludes(html, "const targetZoom = driveZoomTarget();", "1.17.4: Drive Mode entry uses the Google-style framing, not the fixed z17");
+assertIncludes(html, "1.17.4: starting navigation ALWAYS re-frames to the driving", "1.17.4: navigation start re-frames even when already in Drive Mode (the old mode-change-only gate left the far zoom)");
+assertIncludes(html, "armNavZoomReturn(); // 1.17.4: manual zoom -> brief overview, then Google-style return", "1.17.4: pinch zoom arms the 5 s nav-zoom auto-return");
+assertIncludes(html, "if (Math.abs(state.mapObj.getZoom() - z) < 0.5) return;", "1.17.4: the nav-zoom auto-return no-ops at the target zoom (bounded 5 s timer)");
+assertIncludes(html, "_navZoomTimer: null, _navZoomAuto: true,", "1.17.4: nav-zoom timer + app-managed flag live in the state store");
 // 1.17.2: local catalog results are exact variant+amenity+hour matches —
 // never label them with the OSM-fallback "BRAND MATCH" term.
 assertIncludes(html, "CATALOG MATCH", "1.17.2: local station results carry an honest catalog-match badge");
