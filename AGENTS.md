@@ -307,7 +307,7 @@ From HISTORY.md "How to bump version in a new session":
 
 ## 11. Reference numbers (verified v1.17.6, 2026-12-08)
 
- - sanity.test.js - 598 substring assertions / 0 failing (incl. 4 negative-pair
+ - sanity.test.js - 618 substring assertions / 0 failing (incl. 4 negative-pair
   removals: sec-plot, altimeter+rel-angle, CRS/TAL, Regime/Spread/Brier+NO ROUTE;
   +9 from the 1.10.2 audit round, +5 from GPS-denial recovery, +4 from the
   1.10.3 headline-consensus overhaul, +2 from the 2026-09-25 corroboration gate
@@ -443,7 +443,13 @@ From HISTORY.md "How to bump version in a new session":
     +4 from the 1.16.9 tracking-card round (worker short-route node ladder,
        destination-node floor, card stride mirror, INTERCEPT chip ladder
        mirror; the 1.16.8 progress-edge + DEST-label + freeze-key guards
-       ride the same tree — see the 1.16.9 HISTORY chapter for both rounds)
+       ride the same tree — see the 1.16.9 HISTORY chapter for both rounds),
+    +18 net from the 1.17.3–1.17.6 navigation + map-legibility rounds (+3
+       navigation pins; the six 1.17.4 framing pins superseded by eleven
+       1.17.5 close-framing/zoom-chip pins incl. a negative guard forbidding
+       the auto-zoom-out machinery's return; +4 true-color map pins incl.
+       two negative guards — no invert rule, no keywalled CartoDB residue —
+       APP_CACHE guards revised per §1.6 across v42→v45)
  - tests/unit/ - 57 executable fixtures / 0 failing (worker kernel, fuel
    search funnel + Caltex id-table proven against live JSON, WGS84 distance
    arcs, fastDistance mirror parity + 10 skill-adaptation fixtures executing
