@@ -118,6 +118,43 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.7 — 2026-12-08 (patch: silent inactivity-based re-center — no countdown chip)
+
+### Bump rationale
+
+Patch bump 1.17.6 → 1.17.7, user report: *"recenter in 5 sec is annoying. can we use recenter when there is no touch interaction? and do it silently?"*. Both halves are honoured: no visible countdown/NOW chip, and the quiet window only starts after the last touch/wheel gesture ends (every new interaction cancels/re-arms it). `APP_CACHE` **v45 → v46**. No commit made — charter §1.2.
+
+### What changed
+
+- **Visible chip + NOW button + countdown writer REMOVED** — markup, DOM-cache entries (`chip`/`rtxt`), the per-frame visibility block and the 1 Hz `RECENTER IN Ns` text builder in `24-visual-loop.js`, the `_trackingEtaKeys.countdown` key, and the now-dead `window.recenterNow` global. No dead UI node or dead global remains (the 1.3.3 dead-UI class).
+- **`armSilentRecenter()` / `clearRecenter()`** (`33-gps-tracking.js`) — one silent quiet window (`RECENTER_QUIET_MS = 5000`), armed on `dragend`, on the last `pointerup`/`pointercancel` of a pinch, and after each wheel step; cancelled on `pointerdown`, `dragstart`, and by `relockDriveMode`. The panTo + 600 ms `relockDriveMode` chain is otherwise unchanged — including the 1.13.2 no-`setView` contract (the driver's pinch-chosen zoom survives the silent re-lock) and the 1.14.1 self-null hygiene.
+- **The 1.14.1 "no auto-relock is ever silent" contract is consciously REVISED per §1.6** — the user asked for the exact opposite (silent relock). Four old sanity guards (chip deadline-driven; per-second countdown builder; tap-48 NOW button; `window.recenterNow`) were revised to the new contract, plus a negative guard forbidding the removed markup ids/global. Rationale is recorded here, not hidden by weakening a check.
+
+### Files touched
+
+`VERSION` → 1.17.7 · `package.json` · `sw.js` (APP_CACHE v46) · `src/app/33-gps-tracking.js` (silent arm/clear + gesture hooks) · `src/app/24-visual-loop.js` (chip writer + keys removed) · `src/index.template.html` (chip markup removed) · `tailwind.min.css` (rebuilt: exactly one now-unused `.bg-brand-warning/90` utility dropped — the deleted chip was its only consumer; 1.9.0 skew check clean) · `src/app/manifest.json` (byte pin 773469) · `index.html` (generated, 863,146 bytes sha256 `c407898344d16f8c`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 6 new pins, 4 old guards revised incl. 1 negative) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+Gates re-run after two self-caught guard failures (recorded honestly): (1) the first negative guard matched the word "RECENTER IN" inside my own explanatory comment — narrowed to the exact markup ids + global; (2) the 1.14.1 self-null guard lost its anchor comment when the dragend chain was rewritten — the anchor was restored in the new helper, not the guard deleted. Both fixes rebuilt the shell; full pipeline then re-run green: lint 0 · sanity 622/622 · unit 57/57 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection · fluidity G0–G4 Perfection · Playwright rig.
+
+### Live rig proof (Playwright, 390×844 2×, async GPS stub, REAL mouse drags on the map)
+
+- Chip DOM node absent at boot, during the quiet window, and after the re-lock; 0 page errors.
+- Drag once → `.leaflet-map-pane` X offset **2px → 59px**; 6.3 s later **→ 2px** (silent panTo), with the Drive Mode button still showing crosshairs — the rig caught that pre-existing lie and the fix now restores the teal car icon on re-lock.
+- "No touch interaction" proof: second drag 2.2 s into the quiet window → offset **47px → 92px**; at 5.4 s (3.4 s after the LAST touch) still **92px** — the recenter was postponed; at 6.6 s after the last touch → **2px**, back on the driver.
+- The 1.13.2 no-`setView` contract survives: vertical drift after re-lock comes only from the stub's 1 Hz northward movement, not a zoom snap.
+
+### Blind spots considered (§8)
+
+Races: all arm/clear writes are on the single-threaded gesture chain; a timer's callback re-checks `isMapLocked`/mode/coords before panning, so a mode switch or relock during the quiet window is inert. Leaks: two tracked timers with one clear helper, same as before; no new listeners. Coercion: deadline uses `Date.now()` only for the (now removed) display estimate — runtime path uses the timer itself, no numeric gate. Off-by-one: 5 s quiet + 600 ms lock chain unchanged. Unhandled rejections: none. Perf: strictly less work (no per-frame chip visibility check, no 1 Hz text build). A11y: one `aria-live` region and one tap target removed — no information lost (the map silently returns to the driver's position); axe pin re-verified. Visual compositing: no transform writer touched; visual-audit inventory byte-stable; pixel goldens unchanged (chip was hidden in all eight states). Residual (documented, not hidden): the re-center now happens without advance warning — deliberate per user request; the mode button remains a manual re-lock path if the driver wants the map back immediately.
+
+### PENDING (user device)
+
+Real-drive feel of the silent 5 s return after a pan; second-boot v46 update path; standing PENDING list from 1.17.0–1.17.6.
+
+---
+
 ## 1.17.6 — 2026-12-08 (patch: map legibility — the invert dark-map hack retired; true-color tiles)
 
 ### Bump rationale

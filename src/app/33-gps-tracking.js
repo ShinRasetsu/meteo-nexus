@@ -411,16 +411,19 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
         // user had chosen — contradicting the free-zoom Drive Mode contract.
         // Lock + seed rotation + re-center, no setView.
         function relockDriveMode() {
-            // 1.16.4: a relock makes any armed recenter deadline moot. Clear the
-            // deadline + both timers here too — the dragend 5s chain + mode-button
-            // paths both land in this function, and the deadline previously
-            // outlived the relock (masked by the !isMapLocked chip gate, but a
-            // lying armed state for any future consumer of the deadline).
-            if (state._recenterTimer) { clearTimeout(state._recenterTimer); state._recenterTimer = null; }
-            if (state._recenterLockTimer) { clearTimeout(state._recenterLockTimer); state._recenterLockTimer = null; }
-            state._recenterDeadline = null;
+            // 1.16.4/1.17.7: a relock makes any armed recenter deadline moot.
+            // Single clear helper — the silent-recenter chain + mode-button
+            // paths both land here, and the deadline must never outlive a
+            // relock as a lying armed state.
+            clearRecenter();
             if (state.tacticalMode > 0 && state.autoCoords) {
                 state.isMapLocked = true;
+                // 1.17.7: restore the Drive Mode button on a silent re-lock.
+                // dragstart swaps it to the grey crosshairs; without this the
+                // button lied about being unlocked after every auto-relock
+                // (pre-existing, masked by the old chip's feedback).
+                updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
+                updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
                 const seedRot = (state.mapObj.getZoom() < DRIVE_NORTH_Z || state.visual.heading === null)
                     ? 0
                     : Math.round(state.visual.heading * 10) / 10;
@@ -433,12 +436,43 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.mapObj.panTo([rlat, rlon], { animate: true, duration: 0.5 });
             }
         }
-        window.recenterNow = function() {
+        // 1.17.7: silent, inactivity-based re-center. The old visible
+        // "RECENTER IN 5s" chip + NOW button are gone (user report: annoying).
+        // armSilentRecenter() is called after a gesture ENDS (dragend, last
+        // pointerup, wheel step); every new interaction cancels/re-arms it,
+        // so the panTo can never fire under a finger. The deadline field
+        // stays as the single truth for "a relock is pending" (the mode
+        // button / dragstart / relock all clear it through clearRecenter).
+        function clearRecenter() {
             if (state._recenterTimer) { clearTimeout(state._recenterTimer); state._recenterTimer = null; }
             if (state._recenterLockTimer) { clearTimeout(state._recenterLockTimer); state._recenterLockTimer = null; }
             state._recenterDeadline = null;
-            relockDriveMode();
-        };
+        }
+        const RECENTER_QUIET_MS = 5000;
+        function armSilentRecenter() {
+            if (state.tacticalMode < 1 || state.isMapLocked || !state.autoCoords || !state.mapObj) return;
+            clearRecenter();
+            state._recenterDeadline = Date.now() + RECENTER_QUIET_MS;
+            state._recenterTimer = setTimeout(() => {
+                // 1.17.7: self-null on fire (hygiene — a stale id must never
+                // mask the real state from the clear/arm helpers).
+                state._recenterTimer = null;
+                if (!state.isMapLocked && state.tacticalMode > 0 && state.autoCoords && state.mapObj) {
+                    const lat = state.visual.lat != null ? state.visual.lat : state.autoCoords.lat;
+                    const lon = state.visual.lon != null ? state.visual.lon : state.autoCoords.lon;
+                    // Silent: no chip, no countdown, no announcement. The
+                    // track returns to center and re-locks on its own.
+                    state.mapObj.panTo([lat, lon], { animate: true, duration: 0.5 });
+                    state._recenterLockTimer = setTimeout(() => {
+                        relockDriveMode();
+                        state._recenterLockTimer = null;
+                        state._recenterDeadline = null;
+                    }, 600);
+                } else {
+                    state._recenterDeadline = null;
+                }
+            }, RECENTER_QUIET_MS);
+        }
 
         // 1.17.5: the 1.17.4 speed-based zoom + auto-return is REMOVED. It was
         // an inferred "Google parity" behaviour, NOT a user requirement, and
@@ -557,6 +591,9 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                        state.visual.lon !== null ? state.visual.lon : state.autoCoords.lon]
                     : state.mapObj.containerPointToLatLng(state.mapObj.mouseEventToContainerPoint(e));
                 state.mapObj.setZoomAround(anchor, next, { animate: true });
+                // 1.17.7: every wheel step restarts the quiet window — the
+                // silent recenter can never land while the driver is zooming.
+                armSilentRecenter();
             };
             state.mapObj.getContainer().addEventListener('wheel', _zoomWheel, { passive: false });
             // 1.17.5: screen-locked zoom/ground-scale feedback. Leaflet's own
@@ -633,6 +670,9 @@ const _pinchAnchor = (cxp, cyp) => {
     return state.mapObj.containerPointToLatLng(state.mapObj.mouseEventToContainerPoint({ clientX: cxp, clientY: cyp }));
 };
 state.mapObj.getContainer().addEventListener('pointerdown', (e) => {
+    // 1.17.7: a new touch cancels the silent-recenter quiet window — the
+    // panTo can never fire while a finger is down (wheel steps re-arm it).
+    clearRecenter();
     if (e.pointerType === 'mouse') return; // mouse zoom is the wheel path above
     if (e.isPrimary && _pinch.pts.size > 0) {
         // A primary pointerdown starts a NEW gesture: prune any entries a
@@ -717,6 +757,9 @@ const _pinchEnd = (e) => {
             state.mapObj.setZoomAround(_pinchAnchor(mid.x, mid.y), target, { animate: true });
         }
     }
+    // 1.17.7: the quiet window starts only when the LAST finger leaves — a
+    // sustained pinch (or a finger still down) never gets a silent pan.
+    if (_pinch.pts.size === 0) armSilentRecenter();
 };
 state.mapObj.getContainer().addEventListener('pointerup', _pinchEnd);
 state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
@@ -748,14 +791,9 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             }).addTo(state.mapObj);
             state.scaleCtrl = L.control.scale({position: 'bottomleft', metric: true, imperial: false});
             state.mapObj.on('dragstart', () => {
-                if (state._recenterTimer) { clearTimeout(state._recenterTimer); state._recenterTimer = null; }
-                // FIX-1.4.1b (F4): the inner re-lock timer (600ms inside the 5s
-                // recenter chain) was never tracked — a drag started in the
-                // 5.0-5.6s window after a previous dragend left it orphaned, and
-                // it re-locked the map MID-DRAG (pan + heading-follow re-engaging
-                // under the user's finger). Track + clear it alongside the outer.
-                if (state._recenterLockTimer) { clearTimeout(state._recenterLockTimer); state._recenterLockTimer = null; }
-                state._recenterDeadline = null;
+                // 1.17.7: single clear — cancels the quiet-window pan AND the
+                // 600ms re-lock, so a new drag can never be yanked mid-finger.
+                clearRecenter();
                 state.isMapLocked = false;
                 // Dragging must NOT rotate the map. The map's rotation is purely
                 // heading-driven (smoothVisualsLoop writes rotate(-heading) when
@@ -814,36 +852,11 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-surface-600 text-gray-400 w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center transition-all font-mono");
             });
             state.mapObj.on('dragend', () => {
-                if (state.tacticalMode > 0 && state.autoCoords && !state.isMapLocked) {
-                    state._recenterDeadline = Date.now() + 5000;
-                    state._recenterTimer = setTimeout(() => {
-                        // 1.14.1: self-null on fire (hygiene — the inner 600ms
-                        // timer does exactly this; a stale outer id would mask
-                        // the real state from any future truthiness consumer).
-                        state._recenterTimer = null;
-                        if (!state.isMapLocked && state.tacticalMode > 0 && state.autoCoords) {
-                            const lat = state.visual.lat != null ? state.visual.lat : state.autoCoords.lat;
-                            const lon = state.visual.lon != null ? state.visual.lon : state.autoCoords.lon;
-                            state.mapObj.panTo([lat, lon], { animate: true, duration: 0.5 });
-                            state._recenterLockTimer = setTimeout(() => {
-                                // 1.13.2: re-lock through relockDriveMode — the old
-                                // chain called the full mode-ENTRY applyTacticalMode,
-                                // whose setView(z17) destroyed the driver's
-                                // pinch-chosen zoom on every re-lock (contradicting
-                                // the free-zoom Drive Mode contract). Lock + rounded
-                                // rotation seed (honoring the overview threshold) +
-                                // no setView. The heading-follow loop resumes
-                                // frame-by-frame as before.
-                                relockDriveMode();
-                                // FIX-1.4.1b (F4): self-clear the tracked id on fire —
-                                // a stale id here would make a later dragstart clear a
-                                // dead timer (harmless) but also mask the real state.
-                                state._recenterLockTimer = null;
-                                state._recenterDeadline = null;
-                            }, 600);
-                        }
-                    }, 5000);
-                }
+                // 1.17.7: silent recenter starts its quiet window when the
+                // gesture ENDS. The 1.13.2 no-setView re-lock is preserved in
+                // relockDriveMode (the driver's pinch-chosen zoom survives);
+                // only the visible countdown/NOW chip is gone.
+                armSilentRecenter();
             });
             // 1.12.0: crossing the Drive Mode overview threshold must re-evaluate
             // the rotation IMMEDIATELY. Writing via the single-writer helper

@@ -425,9 +425,15 @@ assertIncludes(html, "const metarFresh = !!(_mt && typeof _mt.obsTime === 'numbe
 assertIncludes(html, "(wmoDetail.isTrace === true && !measuredClear)", "index.html TRACE claims no longer set isRainingNow against both clear measurements");
 assertIncludes(html, "commitRouteRadarSample", "index.html route samples commit through the shared gate (route identity + frame version — no clobber races, no redundant re-downloads)");
 assertIncludes(html, "String(window.__METEO_CORE_STATE.radarNow?.frameTime ?? '') + '|' +", "index.html payloadSig carries the measurement fingerprint — verdict flips re-evaluate, not pinned for 15 min");
-assertIncludes(html, "window.recenterNow = function()", "index.html recenter NOW button runs a real function — the old inline handler referenced module-scoped state and threw ReferenceError");
 assertIncludes(html, "function relockDriveMode()", "index.html re-lock preserves the driver's pinch-chosen zoom (no mode-entry setView(z17) snap on recenter)");
-assertIncludes(html, "const showRecenter = !state.isMapLocked && state.tacticalMode > 0 && state.autoCoords && state._recenterDeadline;", "index.html 1.14.1 (revised from the 1.13.2 route-term guard): recenter chip is DEADLINE-driven — it shows exactly when a relock is armed (route or not), so no auto-relock is ever silent; Map Mode never arms one so the chip can never reappear there");
+// 1.17.7 (§1.6 CONSCIOUS REVISION of the 1.14.1 "no silent relock" contract):
+// user asked for the opposite — silent recenter with no visible chip/countdown.
+assertIncludes(html, "function armSilentRecenter()", "1.17.7: silent, inactivity-based recenter helper replaces the visible countdown chip");
+assertIncludes(html, "state.mapObj.on('dragend', () => {", "1.17.7: quiet window starts when the gesture ENDS (not while the finger is down)");
+assertIncludes(html, "if (_pinch.pts.size === 0) armSilentRecenter();", "1.17.7: a pinch re-arms the quiet window only after the LAST finger leaves");
+assertIncludes(html, "const RECENTER_QUIET_MS = 5000;", "1.17.7: bounded 5 s quiet window (reset by every touch/wheel step)");
+assertIncludes(html, "function clearRecenter()", "1.17.7: single clear helper — dragstart/relock/new touch cancel both pan + 600ms re-lock");
+assert(!html.includes('id="tracking-recenter-chip"') && !html.includes('id="tracking-recenter-text"') && !html.includes("window.recenterNow"), "1.17.7: dead chip/countdown/NOW-button UI is gone (negative guard on the exact markup ids + global — prose in comments is not the contract)");
 
 // Map rotation is heading-driven only: dragging/panning the map must NOT cause
 // any rotation change. The map stays at whatever heading rotation it currently
@@ -710,7 +716,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v45'", "sw.js APP_CACHE v45 — 1.17.6 true-color map (invert hack retired; consciously revised per §1.6: v44 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v46'", "sw.js APP_CACHE v46 — 1.17.7 silent inactivity-based recenter (consciously revised per §1.6: v45 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -865,7 +871,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v45", "sw.js 1.17.6: APP_CACHE v45 — the true-color map shell needs a new cache key or the deployed v44 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v46", "sw.js 1.17.7: APP_CACHE v46 — the silent-recenter shell needs a new cache key or the deployed v45 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -949,7 +955,7 @@ assertIncludes(html, "(!state.isMapLocked && state.tacticalMode > 0 && !!state.a
 assertIncludes(html, "state.lastHeading !== null && !isNaN(state.lastHeading)", "index.html 1.16.4: dead-reckoning heading fallback has no falsy-zero trap (a true 0° due-north read is respected)");
 assertIncludes(html, "Math.min(cursor + 4, nodesToProcess.length)", "index.html 1.16.4: processNodes bypass lookahead checks 3 future nodes as its comment (and the intel mirror) always claimed");
 assertIncludes(html, "_trackingEtaKeys.pshow !== shouldShowBar", "index.html 1.16.4: tracking progress-bar visibility toggle is key-gated (was an un-gated DOMTokenList op 60×/s)");
-assertIncludes(html, "_trackingEtaKeys.recSecs !== secs", "index.html 1.16.4: RECENTER countdown template builds only when the integer second flips (was 60 strings/s)");
+assert(!html.includes("recSecs"), "1.17.7 (§1.6 revised from the 1.16.4 per-second countdown guard): the entire RECENTER countdown writer is gone — silent recenter does zero per-frame/1 Hz text work");
 
 // 1.16.9 — short-route node ladder. Below the first 5 km stride the worker
 // planner emitted ZERO nodes: no check-ahead weather point, no radar sample,
@@ -1003,7 +1009,7 @@ assertIncludes(html, "text-surface-400 tracking-widest uppercase opacity-80", "i
 // F2 — keyboard focus reveal for sr-only custom controls (real CSS, GEOMETRY-PIN: survives a stale precompiled stylesheet).
 assertIncludes(html, "input.sr-only:focus-visible + div { box-shadow: 0 0 0 2px #14b8a6; }", "index.html 1.16.5: sr-only focus ring lands on the VISUAL control (the input's own ring is clip-path-clipped away — live-proven on #pref-toll)");
 // F5 — reduced-motion guard for Tailwind's animations (FA ships its own; Tailwind's did not).
-assertIncludes(html, ".animate-bounce, .animate-pulse { animation-duration: 0.01ms; animation-iteration-count: 1; }", "index.html 1.16.5: low-conf dot / recenter chip icon / install button respect prefers-reduced-motion (live-proven: pulse 2s kept running under emulate reduce while fa-spin was already FA-guarded at 0.001s)");
+assertIncludes(html, ".animate-bounce, .animate-pulse { animation-duration: 0.01ms; animation-iteration-count: 1; }", "index.html 1.16.5 → 1.17.7: low-conf dot / install button (recenter chip retired) respect prefers-reduced-motion (live-proven: pulse 2s kept running under emulate reduce while fa-spin was already FA-guarded at 0.001s)");
 // F4 — check marks: label gets `relative` (EV/H2 static + amenity JS template), mark stays a SIBLING of the input.
 assert(
   (html.match(/class="relative flex items-center gap-2 cursor-pointer group" id="pref-(ev|h2)-wrap"/g) || []).length === 2,
@@ -1045,7 +1051,7 @@ assertIncludes(html, "#focus-drag-handle::after { content: ''; position: absolut
 assertIncludes(html, 'title="Tap to expand diagnostics"', "index.html 1.16.5: handle title says Tap (it is a tap target; 'Swipe' was a copy lie)");
 assertIncludes(html, 'uppercase tracking-widest overlay-safe">', "index.html 1.16.5: ETA bar honors the notch safe-area (fixed top-2 on mobile previously sat under the status bar)");
 assertIncludes(html, 'pointer-events-none overlay-safe"', "index.html 1.16.5: tracking progress bar honors the notch safe-area (fixed top-0)");
-assertIncludes(html, 'class="ml-2 bg-black/20 px-4 py-2 rounded-full text-xs tap-48"', "index.html 1.16.5: recenter NOW button meets the driving tap-48 doctrine (was ~32px for a driving-critical control)");
+assert(!html.includes('class="ml-2 bg-black/20 px-4 py-2 rounded-full text-xs tap-48"'), "1.17.7 (§1.6 revised from the 1.16.5 tap-48 pin): the recenter NOW button is REMOVED — silent inactivity-based recenter needs no driving tap target");
 
 // ---------------------------------------------------------------------------
 // 1.16.6 — UI/data-visualization correctness round (live-proven findings)

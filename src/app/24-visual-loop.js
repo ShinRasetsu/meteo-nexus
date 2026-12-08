@@ -30,7 +30,8 @@
         // PERF: last-pan position cache for the panTo deadband (OPT-1.4.1) — the
         // last lat/lon we actually panned to, so stationary frames skip panTo.
         let _lastPanLat = 0, _lastPanLon = 0;
-        let _trackingEtaKeys = { eta: null, dist: null, next: null, locked: null, countdown: null, prog: null,
+        // 1.17.7: `countdown` retired with the visible recenter chip — re-centering is silent.
+        let _trackingEtaKeys = { eta: null, dist: null, next: null, locked: null, prog: null,
             distKey: null, minsQ: -1, etaRkm: -1, progKey: null, progCached: null, nextCached: null, etaCached: null, distQ: null, distCached: null,
             // 1.16.8: route-identity key for the stopped-ETA freeze (GPS wander
             // must not invalidate a frozen clock — only a route change may) and
@@ -121,10 +122,11 @@
             // Cheap stationary pre-exit. Compass can still drift while stopped, so
             // allow a small accumulated-heading delta to fall through.
             // FIX: narrowed — the old unconditional return froze the
-            // tracking-ETA block, the recenter countdown, and the compass
-            // text while parked with an active route (cursor advances and the
-            // deadline ticks, but the display never updated). Skip only when
-            // no tracking UI can be visible.
+            // tracking-ETA block and the compass text while parked with an
+            // active route (cursor advances but the display never updated).
+            // 1.17.7: the recenter countdown it also froze no longer exists
+            // (silent inactivity-based relock), so it is no longer a consumer.
+            // Skip only when no tracking UI can be visible.
             // 1.14.0: the rotation target is mapHeading when a stable source
             // has ever spoken (COG / calibrated mag), else the live cumulative
             // heading (1.13.x boot parity). Computed once; the pre-exit below
@@ -133,8 +135,8 @@
             // 1.16.4: the unlocked term is Drive-Mode-gated — Map Mode is
             // unlocked BY DESIGN, so without the gate this pre-exit never
             // fired there (full 60 fps frames while parked with no route =
-            // pure battery cost; the recenter chip can never render in
-            // mode 0, so the term bought nothing in Map Mode).
+            // pure battery cost; no silent recenter arms in mode 0 either,
+            // so the term buys nothing in Map Mode).
             const _needTrackingUi = !!(state.routeCtrl || (state.routeNodes && state.routeNodes.length > 0)) || (!state.isMapLocked && state.tacticalMode > 0 && !!state.autoCoords);
             if (!_needTrackingUi && state.currentSpeed < 2 && state.rawSensorHeading === null) {
                 // 1.14.1: wrap-safe compare. visual.heading is an UNBOUNDED
@@ -310,10 +312,8 @@
                 // re-render. Lazy-init once; all eight ids are static markup.
                 const _te = state._trackingEls || (state._trackingEls = {
                     bar: document.getElementById('tracking-eta-bar'),
-                    chip: document.getElementById('tracking-recenter-chip'),
                     pbar: document.getElementById('tracking-progress-bar'),
                     pfill: document.getElementById('tracking-progress-fill'),
-                    rtxt: document.getElementById('tracking-recenter-text'),
                     next: document.getElementById('tracking-eta-next'),
                     dist: document.getElementById('tracking-eta-dist'),
                     eta: document.getElementById('tracking-eta-eta'),
@@ -321,7 +321,6 @@
                     progEdgeFill: document.getElementById('tracking-eta-prog-fill')
                 });
                 const etaBar = _te.bar;
-                const recenterChip = _te.chip;
                 if (etaBar) {
                     const hasRoute = !!(state.routeCtrl || (state.routeNodes && state.routeNodes.length > 0));
                     const shouldShow = hasRoute && state.autoCoords;
@@ -583,38 +582,10 @@
                         _trackingEtaKeys.progKey = null; _trackingEtaKeys.progCached = null;
                     }
                 }
-                // Re-center countdown — Google Maps "Re-center in 5s" chip
-                if (recenterChip) {
-                    // 1.14.1: deadline-driven. The old route-term gate disagreed
-                    // with the dragend arm condition (which needs no route): a
-                    // no-route Drive Mode pan silently yanked the map back in
-                    // 5s with no chip. The chip now shows exactly when a
-                    // recenter deadline is actually armed — route or not. Map
-                    // Mode never arms one (mode 0), so it can never reappear
-                    // there (the 1.13.2 fix preserved by construction).
-                    const showRecenter = !state.isMapLocked && state.tacticalMode > 0 && state.autoCoords && state._recenterDeadline;
-                    const recKey = showRecenter ? 1 : 0;
-                    if (_trackingEtaKeys.countdown !== recKey) {
-                        _trackingEtaKeys.countdown = recKey;
-                        recenterChip.classList.toggle('hidden', !showRecenter);
-                        recenterChip.classList.toggle('flex', showRecenter);
-                    }
-                    if (showRecenter) {
-                        // Estimate remaining from _recenterLockTimer setTimeout handle — fallback to 5s
-                        // We store the deadline in state._recenterDeadline when scheduling
-                        let secs = 5;
-                        if (state._recenterDeadline) secs = Math.max(0, Math.ceil((state._recenterDeadline - Date.now())/1000));
-                        const txtEl = _te.rtxt;
-                        // 1.16.4: build the 1 Hz template only when the integer
-                        // flips — the string + Date.now() ran 60×/s for a text
-                        // that changes once per second.
-                        if (txtEl && _trackingEtaKeys.recSecs !== secs) {
-                            _trackingEtaKeys.recSecs = secs;
-                            const t = `RECENTER IN ${secs}s`;
-                            if (txtEl.textContent !== t) txtEl.textContent = t;
-                        }
-                    }
-                }
+                // 1.17.7: the recenter countdown chip is REMOVED. Re-centering
+                // after an unlocked drag is silent + inactivity-based in
+                // 33-gps-tracking.js (armSilentRecenter); no per-frame visibility
+                // or 1 Hz text work exists for a UI the driver asked to drop.
             }
             // Compass icon + heading text driven by Aero HUD's polished visualHeading
             // (TC=120ms EMA, same as Aero compass ring). No duplicate smoothing.
