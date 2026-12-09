@@ -118,6 +118,39 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.8 — 2026-12-09 (patch: explicit radar status — an empty overlay says why)
+
+### Bump rationale
+
+Patch bump 1.17.7 → 1.17.8, user question: *"in the map there is a rain button, why rain in Philippines is not being displayed?"*. Evidence-first diagnosis (not a guess): the button is wired correctly, and the live feed has **zero echo pixels** over Calamba, Manila, Cebu, Davao, Baguio and Iloilo in the current frame, while the same feed has thousands of echo pixels over Kuala Lumpur and Bangkok. The app's own pin sample reads `covered: true, cls: null, mmh: 0` — covered, no echo. The real defect is **ambiguity**: an empty overlay looked identical to a broken button. `APP_CACHE` **v46 → v47**. No commit made — charter §1.2.
+
+### What changed
+
+- **Screen-locked radar status line** (`#radar-status` / `#radar-status-text`) inside the existing radar legend container (a sibling of `#hud-map`, never rotated). Shows: `RADAR CLEAR · NO ECHO AT PIN`, `RADAR · WET NOW <CLASS> ~N mm/h`, `RADAR · NO COVERAGE`, `RADAR · POSITION UNKNOWN`, `RADAR · STALE — ABSTAINED`, `RADAR · CHECKING`, or `RADAR · ACQUIRING`.
+- **Mirrors the verdict's freshness contract exactly** — frame age ≤ 15 min, sample `ts` ≤ 30 min, ≤ 5 km from the current pin, `covered === true`. A stale or displaced sample can never print CLEAR. Uses `fmtRadarMmh` for the intensity number (same formatter as the verdict, sources note and node chips).
+- **Event-cadence writes only** — key-guarded text cache, no per-frame work; `syncRadarStatus()` is called from `syncRadarLegend()` (toggle + boot restore), `refreshRadarOverlay()` (post-fetch frame swap), and the two cached/offline publish paths (43-fetch-data.js, 32-process-nodes.js) so a restored sample can't leave a stale badge.
+- No data-source change: the overlay still paints **measured radar echoes only**, not forecasts. Light drizzle below the radar floor remains invisible by design.
+
+### Files touched
+
+`VERSION` → 1.17.8 · `package.json` · `sw.js` (APP_CACHE v47) · `src/index.template.html` (status markup) · `src/app/20-dom-refs.js` (2 cache entries) · `src/app/04-radar-ground-truth.js` (writer) · `src/app/07-radar-overlay.js` (sync call) · `src/app/43-fetch-data.js` + `src/app/32-process-nodes.js` (restored-sample calls) · `src/app/manifest.json` (byte pin 775814) · `index.html` (generated, 866,188 bytes sha256 `9f6552966391f7e8`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 8 new pins) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+Full pipeline: lint 0 · sanity **630/630** · unit 57/57 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection · fluidity G0–G4 Perfection · Playwright: 18/18 on rerun (first run's memory fixture caught a 218 ms long task — the documented headless timing flake; isolated rerun 55 ms, heap +1.05 MB, DOM stable; threshold unchanged).
+
+**Live rig proof (Playwright, 390×844 2×, stub GPS at the pin):** overlay OFF → legend hidden; toggle ON with the real pin sample → **"RADAR CLEAR · NO ECHO AT PIN"**; injected fresh wet sample → **"RADAR · WET NOW MODERATE ~2.5mm/h"**; injected stale sample → **"RADAR · STALE — ABSTAINED"**. Legend container computed `transform: none` (SCREEN-LOCKED), 0 page errors. Pixel goldens unchanged (radar toggle off in all eight fixture states).
+
+### Blind spots considered (§8)
+
+Races: `syncRadarStatus` reads a single-writer bridge field on the same single-threaded fetch/toggle chain; stale render impossible due to the freshness re-check on every call. Leaks: one module string cache; no new listeners/timers. Coercion: every numeric gate is `typeof`-guarded; displacement uses `fastDistance` with finite coords only. Off-by-one: strict `<` age bounds match the verdict exactly. Unhandled rejections: none. Perf: event-cadence only. A11y: `aria-live="polite"` announces the state change; axe re-verified. Visual compositing: status is a SCREEN-LOCKED sibling of `#hud-map`; visual-audit inventory unchanged. Residual (documented, not hidden): this explains *what the feed measured*, it cannot fill a genuine PAGASA ingestion gap in RainViewer's public feed — if it is visibly raining on the phone while the badge says CLEAR, that is a source coverage problem to escalate, not an app bug.
+
+### PENDING (user device)
+
+Confirm the status line reads clearly in day/night driving; cross-check a genuine Philippine rain event against the badge; second-boot v47 update path; standing PENDING list from 1.17.0–1.17.7.
+
+---
+
 ## 1.17.7 — 2026-12-08 (patch: silent inactivity-based re-center — no countdown chip)
 
 ### Bump rationale
@@ -132,7 +165,7 @@ Patch bump 1.17.6 → 1.17.7, user report: *"recenter in 5 sec is annoying. can 
 
 ### Files touched
 
-`VERSION` → 1.17.7 · `package.json` · `sw.js` (APP_CACHE v46) · `src/app/33-gps-tracking.js` (silent arm/clear + gesture hooks) · `src/app/24-visual-loop.js` (chip writer + keys removed) · `src/index.template.html` (chip markup removed) · `tailwind.min.css` (rebuilt: exactly one now-unused `.bg-brand-warning/90` utility dropped — the deleted chip was its only consumer; 1.9.0 skew check clean) · `src/app/manifest.json` (byte pin 773469) · `index.html` (generated, 863,146 bytes sha256 `c407898344d16f8c`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 6 new pins, 4 old guards revised incl. 1 negative) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+`VERSION` → 1.17.7 · `package.json` · `sw.js` (APP_CACHE v46) · `src/app/33-gps-tracking.js` (silent arm/clear + gesture hooks) · `src/app/24-visual-loop.js` (chip writer + keys removed) · `src/index.template.html` (chip markup removed) · `tailwind.min.css` (rebuilt: exactly one now-unused chip warning-tint utility dropped — the deleted chip was its only consumer; 1.9.0 skew check clean) · `src/app/manifest.json` (byte pin 773469) · `index.html` (generated, 863,146 bytes sha256 `c407898344d16f8c`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 6 new pins, 4 old guards revised incl. 1 negative) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
 
 ### Gates + evidence
 

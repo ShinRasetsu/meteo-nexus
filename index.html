@@ -865,7 +865,14 @@ grid inside #sec-telemetry, not the page landmark. -->
                  SIBLING of #hud-map (a child would inherit the map rotation
                  transform — the SCREEN-LOCKED contract); shown only while the
                  overlay is on. -->
-            <div id="radar-legend" class="absolute bottom-2 left-2 z-[1000] hidden pointer-events-none overlay-safe">
+            <div id="radar-legend" class="absolute bottom-2 left-2 z-[1000] hidden pointer-events-none overlay-safe flex flex-col gap-1">
+                <!-- 1.17.8: explicit radar status. The overlay paints ONLY real
+                     echoes, so an empty map is ambiguous — this says whether
+                     that is "clear sky at your pin" or "no data yet / stale".
+                     Same SCREEN-LOCKED parent as the legend; never rotates. -->
+                <div id="radar-status" aria-live="polite" class="bg-surface-900/90 border border-brand-teal/50 rounded-lg px-3 py-1.5 shadow-lg backdrop-blur-md font-mono text-[9px] md:text-[10px] font-bold uppercase tracking-widest text-brand-teal">
+                    <span id="radar-status-text">RADAR · ACQUIRING</span>
+                </div>
                 <div id="radar-legend-rows" class="bg-surface-900/90 border border-surface-700 rounded-lg px-3 py-1.5 shadow-lg backdrop-blur-md flex flex-col gap-1"></div>
             </div>
 
@@ -1283,7 +1290,35 @@ grid inside #sec-telemetry, not the page landmark. -->
             const el = document.getElementById('radar-legend');
             if (!el) return;
             el.classList.toggle('hidden', !state.radarOverlayOn);
-            if (state.radarOverlayOn) buildRadarLegend();
+            if (state.radarOverlayOn) { buildRadarLegend(); syncRadarStatus(); }
+        }
+        // 1.17.8: the overlay paints only REAL echoes, so a blank map was
+        // ambiguous ("working but dry" vs "broken"). Show what the pin sample
+        // actually says. Mirrors the verdict's freshness contract exactly —
+        // a stale or displaced sample can never print CLEAR here:
+        // frame ≤ 15 min, sample ts ≤ 30 min, ≤ 5 km from the current pin.
+        let _lastRadarStatusText = '';
+        function syncRadarStatus() {
+            if (!DOM.radarStatusText || !state.radarOverlayOn) return;
+            const r = window.__METEO_CORE_STATE && window.__METEO_CORE_STATE.radarNow;
+            let txt = 'RADAR · ACQUIRING';
+            if (r && typeof r.frameTime === 'number' &&
+                (Date.now() - r.frameTime * 1000) < 15 * 60 * 1000 &&
+                (typeof r.ts !== 'number' || (Date.now() - r.ts) < 30 * 60 * 1000)) {
+                const near = typeof r.lat === 'number' && typeof r.lon === 'number' &&
+                    state.autoCoords && fastDistance(state.autoCoords.lat, state.autoCoords.lon, r.lat, r.lon) <= 5000;
+                if (!near) txt = 'RADAR · POSITION UNKNOWN';
+                else if (r.covered === false) txt = 'RADAR · NO COVERAGE';
+                else if (r.covered === true && typeof r.cls === 'string') txt = 'RADAR · WET NOW ' + r.cls.toUpperCase() + ' ~' + fmtRadarMmh(r.mmh) + 'mm/h';
+                else if (r.covered === true && r.cls === null) txt = 'RADAR CLEAR · NO ECHO AT PIN';
+                else txt = 'RADAR · CHECKING';
+            } else if (r) {
+                txt = 'RADAR · STALE — ABSTAINED';
+            }
+            if (txt !== _lastRadarStatusText) {
+                updateText(DOM.radarStatusText, txt);
+                _lastRadarStatusText = txt;
+            }
         }
         // In-memory caches — fetch cadence, never per frame.
         let _radarFramesCache = null;   // { json, ts }
@@ -1619,6 +1654,9 @@ grid inside #sec-telemetry, not the page landmark. -->
         let _radarOverlayFramePath = null;
         function refreshRadarOverlay() {
             try {
+                // 1.17.8: keep the explicit status honest on every path
+                // (toggle, boot restore, post-fetch frame swap).
+                syncRadarStatus();
                 if (!state.mapObj) return;
                 if (!state.radarOverlayOn) {
                     if (_radarOverlayLayer) { state.mapObj.removeLayer(_radarOverlayLayer); _radarOverlayLayer = null; _radarOverlayFramePath = null; }
@@ -2969,6 +3007,7 @@ grid inside #sec-telemetry, not the page landmark. -->
             statusIcon: document.getElementById('status-icon'), statusText: document.getElementById('status-text'),
             tacticalBtn: document.getElementById('tactical-btn'), radarOverlayBtn: document.getElementById('radar-overlay-btn'), gmapsPasteBtn: document.getElementById('gmaps-paste-btn'),
             radarLegend: document.getElementById('radar-legend'),
+            radarStatus: document.getElementById('radar-status'), radarStatusText: document.getElementById('radar-status-text'),
             zoomScaleChip: document.getElementById('zoom-scale-chip'), zoomScaleText: document.getElementById('zoom-scale-text'),
             secMap: document.getElementById('sec-map'), secTelemetry: document.getElementById('sec-telemetry'),
             secIntel: document.getElementById('sec-intel'),
@@ -5113,6 +5152,7 @@ let delta = heading - state.lastHeading;
                     const [cRD, cMT] = await Promise.all([localforage.getItem('sibling_radar'), localforage.getItem('sibling_metar')]);
                     if (cRD && cRD.radarSample) window.__METEO_CORE_STATE.radarNow = cRD.radarSample;
                     if (cMT && cMT.metarObs) window.__METEO_CORE_STATE.metarObs = cMT.metarObs;
+                    syncRadarStatus(); // 1.17.8: badge must follow the restored sample
                 } catch (_) { /* best-effort */ }
                 // 1.14.1: minutely restored BEFORE the render (rainByMinutely is
                 // verdict input — same ordering fix as the offline catch path)
@@ -9888,6 +9928,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                                     const [cRDpre, cMTpre] = await Promise.all([localforage.getItem('sibling_radar'), localforage.getItem('sibling_metar')]);
                                     if (cRDpre && cRDpre.radarSample) window.__METEO_CORE_STATE.radarNow = cRDpre.radarSample;
                                     if (cMTpre && cMTpre.metarObs) window.__METEO_CORE_STATE.metarObs = cMTpre.metarObs;
+                                    syncRadarStatus(); // 1.17.8: badge must follow the restored sample
                                 } catch (_) { /* best-effort */ }
                                 // 1.14.1: restore MINUTELY before the render —
                                 // rainByMinutely is VERDICT input, but the old

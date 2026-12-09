@@ -179,6 +179,7 @@
                     const [cRD, cMT] = await Promise.all([localforage.getItem('sibling_radar'), localforage.getItem('sibling_metar')]);
                     if (cRD && cRD.radarSample) window.__METEO_CORE_STATE.radarNow = cRD.radarSample;
                     if (cMT && cMT.metarObs) window.__METEO_CORE_STATE.metarObs = cMT.metarObs;
+                    syncRadarStatus(); // 1.17.8: badge must follow the restored sample
                 } catch (_) { /* best-effort */ }
                 // 1.14.1: minutely restored BEFORE the render (rainByMinutely is
                 // verdict input — same ordering fix as the offline catch path)

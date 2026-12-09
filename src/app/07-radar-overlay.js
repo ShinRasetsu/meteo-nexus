@@ -9,6 +9,9 @@
         let _radarOverlayFramePath = null;
         function refreshRadarOverlay() {
             try {
+                // 1.17.8: keep the explicit status honest on every path
+                // (toggle, boot restore, post-fetch frame swap).
+                syncRadarStatus();
                 if (!state.mapObj) return;
                 if (!state.radarOverlayOn) {
                     if (_radarOverlayLayer) { state.mapObj.removeLayer(_radarOverlayLayer); _radarOverlayLayer = null; _radarOverlayFramePath = null; }

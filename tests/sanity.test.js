@@ -716,7 +716,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v46'", "sw.js APP_CACHE v46 — 1.17.7 silent inactivity-based recenter (consciously revised per §1.6: v45 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v47'", "sw.js APP_CACHE v47 — 1.17.8 explicit radar status (consciously revised per §1.6: v46 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -871,7 +871,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v46", "sw.js 1.17.7: APP_CACHE v46 — the silent-recenter shell needs a new cache key or the deployed v45 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v47", "sw.js 1.17.8: APP_CACHE v47 — the radar-status shell needs a new cache key or the deployed v46 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1117,6 +1117,15 @@ assert(
   (html.match(/syncRadarLegend\(\);/g) || []).length === 2,
   "1.16.6 (B1): both ON/OFF paths wired (chip toggle + initMap preference restore) — a restored session shows the legend without a tap"
 );
+// 1.17.8 — explicit radar status: an empty overlay must say WHY (clear vs stale vs no data).
+assertIncludes(html, 'id="radar-status-text"', "1.17.8: screen-locked radar status line inside the legend container");
+assertIncludes(html, "radarStatus: document.getElementById('radar-status')", "1.17.8: radar status elements join the DOM cache");
+assertIncludes(html, "function syncRadarStatus()", "1.17.8: status writer keyed on the pin sample");
+assertIncludes(html, "RADAR CLEAR · NO ECHO AT PIN", "1.17.8: explicit clear state — no echo is a measurement, not a broken button");
+assertIncludes(html, "RADAR · STALE — ABSTAINED", "1.17.8: stale sample can never print CLEAR (verdict freshness mirrored)");
+assertIncludes(html, "(Date.now() - r.frameTime * 1000) < 15 * 60 * 1000", "1.17.8: status uses the verdict's 15-min frame bound");
+assertIncludes(html, "fastDistance(state.autoCoords.lat, state.autoCoords.lon, r.lat, r.lon) <= 5000", "1.17.8: status uses the verdict's 5-km displacement bound");
+assertIncludes(html, "syncRadarStatus(); // 1.17.8: badge must follow the restored sample", "1.17.8: restored/offline samples update the badge too (two paths pinned)");
 // B2 — the temperature band previously lived on a HIDDEN axis with no scale
 // (live screenshot: an unreadable teal blob with no readable values).
 assertIncludes(html, "y_temp:  { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }", "1.16.6 (B2): the temp band axis is VISIBLE with ° ticks (band becomes readable; Chart.js offsets the two right axes)");

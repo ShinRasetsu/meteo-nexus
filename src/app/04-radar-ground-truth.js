@@ -84,7 +84,35 @@
             const el = document.getElementById('radar-legend');
             if (!el) return;
             el.classList.toggle('hidden', !state.radarOverlayOn);
-            if (state.radarOverlayOn) buildRadarLegend();
+            if (state.radarOverlayOn) { buildRadarLegend(); syncRadarStatus(); }
+        }
+        // 1.17.8: the overlay paints only REAL echoes, so a blank map was
+        // ambiguous ("working but dry" vs "broken"). Show what the pin sample
+        // actually says. Mirrors the verdict's freshness contract exactly —
+        // a stale or displaced sample can never print CLEAR here:
+        // frame ≤ 15 min, sample ts ≤ 30 min, ≤ 5 km from the current pin.
+        let _lastRadarStatusText = '';
+        function syncRadarStatus() {
+            if (!DOM.radarStatusText || !state.radarOverlayOn) return;
+            const r = window.__METEO_CORE_STATE && window.__METEO_CORE_STATE.radarNow;
+            let txt = 'RADAR · ACQUIRING';
+            if (r && typeof r.frameTime === 'number' &&
+                (Date.now() - r.frameTime * 1000) < 15 * 60 * 1000 &&
+                (typeof r.ts !== 'number' || (Date.now() - r.ts) < 30 * 60 * 1000)) {
+                const near = typeof r.lat === 'number' && typeof r.lon === 'number' &&
+                    state.autoCoords && fastDistance(state.autoCoords.lat, state.autoCoords.lon, r.lat, r.lon) <= 5000;
+                if (!near) txt = 'RADAR · POSITION UNKNOWN';
+                else if (r.covered === false) txt = 'RADAR · NO COVERAGE';
+                else if (r.covered === true && typeof r.cls === 'string') txt = 'RADAR · WET NOW ' + r.cls.toUpperCase() + ' ~' + fmtRadarMmh(r.mmh) + 'mm/h';
+                else if (r.covered === true && r.cls === null) txt = 'RADAR CLEAR · NO ECHO AT PIN';
+                else txt = 'RADAR · CHECKING';
+            } else if (r) {
+                txt = 'RADAR · STALE — ABSTAINED';
+            }
+            if (txt !== _lastRadarStatusText) {
+                updateText(DOM.radarStatusText, txt);
+                _lastRadarStatusText = txt;
+            }
         }
         // In-memory caches — fetch cadence, never per frame.
         let _radarFramesCache = null;   // { json, ts }

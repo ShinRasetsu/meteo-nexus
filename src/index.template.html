@@ -865,7 +865,14 @@ grid inside #sec-telemetry, not the page landmark. -->
                  SIBLING of #hud-map (a child would inherit the map rotation
                  transform — the SCREEN-LOCKED contract); shown only while the
                  overlay is on. -->
-            <div id="radar-legend" class="absolute bottom-2 left-2 z-[1000] hidden pointer-events-none overlay-safe">
+            <div id="radar-legend" class="absolute bottom-2 left-2 z-[1000] hidden pointer-events-none overlay-safe flex flex-col gap-1">
+                <!-- 1.17.8: explicit radar status. The overlay paints ONLY real
+                     echoes, so an empty map is ambiguous — this says whether
+                     that is "clear sky at your pin" or "no data yet / stale".
+                     Same SCREEN-LOCKED parent as the legend; never rotates. -->
+                <div id="radar-status" aria-live="polite" class="bg-surface-900/90 border border-brand-teal/50 rounded-lg px-3 py-1.5 shadow-lg backdrop-blur-md font-mono text-[9px] md:text-[10px] font-bold uppercase tracking-widest text-brand-teal">
+                    <span id="radar-status-text">RADAR · ACQUIRING</span>
+                </div>
                 <div id="radar-legend-rows" class="bg-surface-900/90 border border-surface-700 rounded-lg px-3 py-1.5 shadow-lg backdrop-blur-md flex flex-col gap-1"></div>
             </div>
 
