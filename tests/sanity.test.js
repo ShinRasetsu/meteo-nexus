@@ -716,7 +716,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v49'", "sw.js APP_CACHE v49 — 1.17.10 rate-limited sr announcements (consciously revised per §1.6: v48 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v50'", "sw.js APP_CACHE v50 — 1.17.11 derived motion fallback (consciously revised per §1.6: v49 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -871,7 +871,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v49", "sw.js 1.17.10: APP_CACHE v49 — the sr-announcement shell needs a new cache key or the deployed v48 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v50", "sw.js 1.17.11: APP_CACHE v50 — the derived-motion shell needs a new cache key or the deployed v49 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1292,6 +1292,12 @@ assertIncludes(html, "'Arrived at destination.'", "1.17.10: arrival is announced
 assertIncludes(html, "'Navigation ended.'", "1.17.10: route end closes the spoken session exactly once");
 assertIncludes(html, "'Node ' + _srNextKey.slice(2)", "1.17.10: node changes are spoken with a TTS-friendly label");
 assertIncludes(html, "const _srKey = '1|' + _srNextKey;", "1.17.10: announcements keyed on node identity + arrival, never on the per-10 m distance text");
+// 1.17.11: derived motion when the device omits heading/speed (rig run B: no rotation, 000 speed).
+assertIncludes(html, "function deriveMotion(fix, sensor, origin)", "1.17.11: pure derived-motion kernel (unit-tested by slicing)");
+assertIncludes(html, "const effHeading = _dm.heading;", "1.17.11: effective heading feeds the whole downstream chain");
+assertIncludes(html, "const effSpeed = _dm.speed;", "1.17.11: effective speed feeds the glitch gate + EMA");
+assertIncludes(html, "_cogOrigin: null,", "1.17.11: moving origin pre-declared (hidden-class doctrine)");
+assertIncludes(html, "fastDistance(origin.lat, origin.lon, fix.lat, fix.lon) >= 100", "1.17.11: derived course needs a 100 m baseline (noise cannot swing it)");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
 // 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
 assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.6: basemap stays keyless OSM standard (the CartoDB swap was rig-rejected: 'API KEY REQUIRED')");

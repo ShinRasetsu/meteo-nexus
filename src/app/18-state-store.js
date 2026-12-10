@@ -17,6 +17,10 @@
             // the follow block then falls back to cumulativeHeading (1.13.x
             // boot parity).
             mapHeading: null, _prevCog: null, _cogSustainStreak: 0,
+            // 1.17.11: moving origin for the derived-course fallback (devices
+            // that never emit coords.heading) — pre-declared per the
+            // hidden-class doctrine.
+            _cogOrigin: null,
             // Idempotency flag for the rotated-drag predrag hook. Leaflet's Drag
             // handler creates _draggable lazily on first interaction, so the hook
             // must be installed the first time dragstart fires — not at initMap().

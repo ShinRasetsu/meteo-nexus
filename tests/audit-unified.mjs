@@ -584,7 +584,7 @@ async function main() {
   const testCombined = sanityRes.out + sanityRes.err
   const testOk = sanityRes.code === 0
   addResult('E3', 'sanity.test.js', 'E3 Shape — feature substrings survive edits (presence)', testOk && /sanity OK/.test(testCombined), { exit: sanityRes.code, out: (testCombined.match(/150 passed|146 passed/) || [''])[0] || testCombined.slice(0, 500), err: testOk ? '' : testCombined.slice(0, 500), ms: 0 })
-  addResult('E5', 'unit suite', 'E5 Behaviour — worker kernel, codec, route-node, overpass, brand adapters + open-now schedules + EV/H2 filters + fastDistance parity + skill adaptation (57 fixtures)', testOk && /(?:pass 57|tests 57|57 passed)/.test(testCombined), { exit: sanityRes.code, out: (testCombined.match(/(?:pass 57|tests 57|57 passed)/) || [''])[0] || testCombined.slice(0, 500), err: testOk ? '' : testCombined.slice(0, 500), ms: 0 })
+  addResult('E5', 'unit suite', 'E5 Behaviour — worker kernel, codec, route-node, overpass, brand adapters + open-now schedules + EV/H2 filters + fastDistance parity + skill adaptation + derived motion (66 fixtures)', testOk && /(?:pass 66|tests 66|66 passed)/.test(testCombined), { exit: sanityRes.code, out: (testCombined.match(/(?:pass 66|tests 66|66 passed)/) || [''])[0] || testCombined.slice(0, 500), err: testOk ? '' : testCombined.slice(0, 500), ms: 0 })
 
   // Map scanner results to tier
   const tierMap = {

@@ -118,6 +118,45 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.11 — 2026-12-10 (patch: derived course/speed when the device omits them)
+
+### Bump rationale
+
+Patch bump 1.17.10 → 1.17.11, user push after the fluidity round: *"what about the GPS, the map, the heading, arrow while you move etc."*. The moving rig was extended to a device stub that emits `coords.heading` / `coords.speed` as **null forever** (a real Android/WebView behavior). Measured before the fix: `--hud-rot` stayed **0 forever** and the speed readout pinned **000** — the COG authority and the speed gate had no input. That is the concrete mechanism behind "heading sometimes works, sometimes not" on devices without those fields. `APP_CACHE` **v49 → v50**. No commit made — charter §1.2.
+
+### What changed
+
+- **`deriveMotion(fix, sensor, origin)`** (`33-gps-tracking.js`) — a pure kernel, unit-tested by slicing the shipped bytes (`tests/unit/derive-motion.test.mjs`, 9 fixtures):
+  - sensor `heading`/`speed` ALWAYS win; only null/NaN values are filled;
+  - speed = distance/dt of the last accepted fix (< 5 m → 0, cap 250 km/h); the existing 8 km/h/s glitch gate + EMA downstream tame the noise;
+  - course = bearing from a **moving origin** that advances only after 100 m, so a 10 m-accuracy fix cannot swing it by ±30°;
+  - dt outside [0.5 s, 10 s] or a missing previous fix returns the inputs untouched (boot, stale, bursts).
+- Caller wires `effHeading`/`effSpeed` through the whole downstream chain: `__METEO_CORE_STATE.speed`/`gnssHeading` publishes, `MagHeadingFuser.sync/fuse`, the COG authority block (gates, deadband, EMA, rescue streak, `_prevCog`), and `rawSpeedKmh`. `state._cogOrigin` is pre-declared (hidden-class doctrine).
+
+### Live rig proof (Playwright, 390×844 2×, 4× CPU throttle)
+
+- Header: the moving rig now boots with a device stub that omits both fields. Before: `--hud-rot` 0 forever, speed `000`. After (north-east course): `--hud-rot` **43.5°**, `gnssHeading` **44.1**, speed **056**, heading text **NE**, 0 page errors.
+- Honesty note: the first after-fix run used a due-north stub and read `--hud-rot` 0 — which is CORRECT for a northbound course (north is up), so the probe was re-run on a north-east course to disambiguate "no heading" from "heading equals zero". The NE reading proves the derived heading is applied.
+- Tile-layer updates during follow: 24.1/s on the throttled rig (recorded; frames 16.7 ms p95 with 0 long frames in headless). Not "fixed" beyond the measured changes below because the rig cannot prove phone GPU cost.
+
+### Files touched
+
+`VERSION` → 1.17.11 · `package.json` (test script + derive-motion suite) · `sw.js` (APP_CACHE v50) · `src/app/33-gps-tracking.js` (kernel + wiring) · `src/app/18-state-store.js` (`_cogOrigin`) · `src/app/manifest.json` (byte pin 785429) · `index.html` (generated, 876,245 bytes sha256 `11e2d4d9a557e2e6`) · `tests/unit/derive-motion.test.mjs` (new, 9 fixtures) · `tests/audit-unified.mjs` (fixture pin 57 → 66) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 5 new pins) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+lint 0 · sanity **651/651** · unit **66/66** · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection · Playwright rig.
+
+### Blind spots considered (§8)
+
+Races: the kernel runs synchronously inside the watch callback; `_cogOrigin` is single-writer on that chain. Leaks: none (one small object per 100 m). Coercion: every input is `Number.isFinite`/null-checked; bearing is wrap-normalized degrees. Off-by-one: the origin advances exactly when ≥ 100 m, so the next baseline starts at the current fix (no double-count). Unhandled rejections: none. Perf: one haversine + one compare per fix (1 Hz). A11y: unchanged. Visual compositing: no transform writer touched; visual-audit inventory byte-stable. Residual (documented, not hidden): derived course lags ~9 s at 40 km/h (100 m baseline) before first appearing; derived speed inherits position noise (tamed by the gate/EMA, not eliminated); the phone's true sensor mix is unknowable from the rig.
+
+### PENDING (user device)
+
+Real-drive check that heading appears on a phone that previously stayed north-up, and that speed reads sanely when the device omits `coords.speed`; second-boot v50 update path; standing PENDING list from 1.17.0–1.17.10.
+
+---
+
 ## 1.17.10 — 2026-12-10 (patch: tracking card a11y — rate-limited spoken announcements)
 
 ### Bump rationale

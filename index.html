@@ -2818,6 +2818,10 @@ grid inside #sec-telemetry, not the page landmark. -->
             // the follow block then falls back to cumulativeHeading (1.13.x
             // boot parity).
             mapHeading: null, _prevCog: null, _cogSustainStreak: 0,
+            // 1.17.11: moving origin for the derived-course fallback (devices
+            // that never emit coords.heading) — pre-declared per the
+            // hidden-class doctrine.
+            _cogOrigin: null,
             // Idempotency flag for the rotated-drag predrag hook. Leaflet's Drag
             // handler creates _draggable lazily on first interaction, so the hook
             // must be installed the first time dragstart fires — not at initMap().
@@ -5249,6 +5253,42 @@ let delta = heading - state.lastHeading;
         // Visibility-gated: pauses geolocation when the tab is hidden to save
         // ~15-25% battery/hour. Resumes on visibilitychange → visible via
         // restart of the watch. Also cleans up on pagehide.
+
+        // 1.17.11: DERIVED MOTION FALLBACK — pure kernel (unit-tested by
+        // slicing these exact bytes; see tests/unit/derive-motion.test.mjs).
+        // Some Android/WebView stacks emit coords.heading / coords.speed as
+        // null forever. The moving rig reproduced the consequence: --hud-rot
+        // stayed 0 (map never rotated) and the speed readout pinned 000,
+        // because the COG authority and the speed gate had no input. Sensor
+        // values ALWAYS win; this only fills the missing ones from the
+        // accepted-fix history:
+        //  - speed: distance/dt of the last fix, floored at 0 for < 5 m
+        //    (stationary noise), capped at 250 km/h; the existing 8 km/h/s
+        //    glitch gate + EMA downstream tame the noise.
+        //  - course: bearing from a MOVING ORIGIN that only advances after
+        //    100 m, so a 10 m-accuracy fix cannot swing it by ±30°.
+        // Returns the next origin so the caller stays the single owner of
+        // state; never mutates its inputs.
+        function deriveMotion(fix, sensor, origin) {
+            const out = { speed: sensor.speed, heading: sensor.heading, origin };
+            if (!Number.isFinite(fix.prevLat) || !Number.isFinite(fix.prevLon) || fix.prevLat === 0) return out;
+            const dtS = (fix.now - fix.prevTs) / 1000;
+            if (!(dtS >= 0.5 && dtS <= 10)) return out;
+            const movedM = fastDistance(fix.prevLat, fix.prevLon, fix.lat, fix.lon);
+            if (!Number.isFinite(movedM)) return out;
+            if (out.speed == null || Number.isNaN(out.speed)) {
+                out.speed = (movedM < 5 ? 0 : Math.min(250, (movedM / dtS) * 3.6)) / 3.6;
+            }
+            if ((out.heading == null || Number.isNaN(out.heading)) && movedM >= 5) {
+                if (!origin) out.origin = { lat: fix.lat, lon: fix.lon };
+                else if (fastDistance(origin.lat, origin.lon, fix.lat, fix.lon) >= 100) {
+                    out.heading = bearingTo(origin.lat, origin.lon, fix.lat, fix.lon);
+                    out.origin = { lat: fix.lat, lon: fix.lon };
+                }
+            }
+            return out;
+        }
+
         function startBackgroundTracking() {
             // 1.16.4: insecure contexts (plain-HTTP LAN serves) have geolocation
             // spec-removed — navigator.geolocation is undefined there, and the
@@ -5315,14 +5355,23 @@ let delta = heading - state.lastHeading;
                         state.renderAccClass = "text-xs md:text-sm font-bold uppercase tracking-widest text-brand-orange whitespace-nowrap bg-surface-800 px-2 py-1 md:px-3 md:py-1.5 rounded-lg border-2 border-surface-700";
                     }
 
+                    // 1.17.11: previous accepted fix (captured BEFORE the stamp
+                    // below) feeds the derived-motion fallback. Sensors win.
+                    const _dm = deriveMotion(
+                        { prevLat: state.lastHudLat, prevLon: state.lastHudLon, prevTs: state.lastLocationTimestamp, lat, lon, now },
+                        { heading: gpsHeading, speed },
+                        state._cogOrigin);
+                    state._cogOrigin = _dm.origin;
+                    const effHeading = _dm.heading;
+                    const effSpeed = _dm.speed;
                     // FIX (see above): stamp only accepted fixes; publish to
                     // cross-module state only for accepted fixes.
                     state.lastHudLat = lat; state.lastHudLon = lon;
                     state.lastLocationTimestamp = now;
                     window.__METEO_CORE_STATE.altitude = pos.coords.altitude;
-                    if (speed !== null) window.__METEO_CORE_STATE.speed = speed;
+                    if (effSpeed !== null) window.__METEO_CORE_STATE.speed = effSpeed;
                     window.__METEO_CORE_STATE.lastGnssUpdate = now;
-                    if (gpsHeading !== null && !isNaN(gpsHeading)) window.__METEO_CORE_STATE.gnssHeading = gpsHeading;
+                    if (effHeading !== null && !isNaN(effHeading)) window.__METEO_CORE_STATE.gnssHeading = effHeading;
                     triggerRenderPipeline();
                     state.autoCoords = { lat, lon };
 
@@ -5347,7 +5396,7 @@ let delta = heading - state.lastHeading;
                             state.lastFetchAttempt = now; fetchData(lat, lon, false);
                         }
 
-                        let rawSpeedKmh = (speed !== null && speed > 0 && !isNaN(speed)) ? (speed * 3.6) : 0;
+                        let rawSpeedKmh = (effSpeed !== null && effSpeed > 0 && !isNaN(effSpeed)) ? (effSpeed * 3.6) : 0;
                         let isGlitch = false;
                         if (accuracy > 120) {
                             isGlitch = true;
@@ -5455,15 +5504,15 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                         // smooth speed-gated circular mean with logistic crossover at
                         // ~7 km/h, and learns the residual mag offset online when both
                         // sources are reliable. See MagHeadingFuser above.
-                        if (gnssHeadingValid(gpsHeading) && isMoving) {
-                            MagHeadingFuser.sync(gpsHeading, state.currentSpeed, accuracy);
+                        if (gnssHeadingValid(effHeading) && isMoving) {
+                            MagHeadingFuser.sync(effHeading, state.currentSpeed, accuracy);
                             const gnssFreshMs = now - (window.__METEO_CORE_STATE.lastGnssUpdate || 0);
                             const magH = state.sensorHeading;
                             // Pass live GPS accuracy so the fuser can scale GNSS
                             // trust by fix quality. Falling-stale accuracy (a
                             // a few ticks old) is acceptable — `accuracy` updates
                             // on every GPS tick and is stable enough frame-to-frame.
-                            const fused = MagHeadingFuser.fuse(gpsHeading, magH, state.currentSpeed, accuracy, gnssFreshMs);
+                            const fused = MagHeadingFuser.fuse(effHeading, magH, state.currentSpeed, accuracy, gnssFreshMs);
                             if (fused !== null) {
                                 state.renderHeading = fused;
                                 window.__METEO_CORE_STATE.fusedHeading = fused;
@@ -5483,14 +5532,14 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                             if (state.currentSpeed >= DRIVE_ROT_MIN_KMH) {
                                 let hDelta = 0;
                                 if (state.mapHeading !== null) {
-                                    hDelta = gpsHeading - state.mapHeading;
+                                    hDelta = effHeading - state.mapHeading;
                                     if (hDelta > 180) hDelta -= 360;
                                     if (hDelta < -180) hDelta += 360;
                                 }
                                 const prevCOG = state._prevCog;
                                 let selfConsistent = false;
                                 if (prevCOG !== null) {
-                                    let cDiff = gpsHeading - prevCOG;
+                                    let cDiff = effHeading - prevCOG;
                                     if (cDiff > 180) cDiff -= 360;
                                     if (cDiff < -180) cDiff += 360;
                                     selfConsistent = Math.abs(cDiff) <= MAP_ROT_SELF_CONSISTENT_DEG;
@@ -5522,7 +5571,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                                     // second, so the map AND arrow wobbled continuously.
                                     // Full accepts (>90° rescue below) stay raw so a
                                     // genuine new course still converges in 3 fixes.
-                                    if (state.mapHeading === null) state.mapHeading = gpsHeading;
+                                    if (state.mapHeading === null) state.mapHeading = effHeading;
                                     else state.mapHeading = ((state.mapHeading + hDelta * MAP_COG_EMA_ALPHA) % 360 + 360) % 360;
                                     state._cogSustainStreak = 0;
                                 } else if (selfConsistent) {
@@ -5539,13 +5588,13 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                                     // a real course unwedges in ~3 fixes.
                                     state._cogSustainStreak = (state._cogSustainStreak || 0) + 1;
                                     if (state._cogSustainStreak >= 3) {
-                                        state.mapHeading = gpsHeading;
+                                        state.mapHeading = effHeading;
                                         state._cogSustainStreak = 0;
                                     }
                                 } else {
                                     state._cogSustainStreak = 0;
                                 }
-                                state._prevCog = gpsHeading;
+                                state._prevCog = effHeading;
                             }
                         } else if (state.sensorHeading !== null) {
                             const fused = MagHeadingFuser.fuse(null, state.sensorHeading, state.currentSpeed, accuracy, 99999);
