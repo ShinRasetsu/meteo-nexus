@@ -305,9 +305,9 @@ From HISTORY.md "How to bump version in a new session":
 - No new fetch/Worker/URL origin without a CSP meta entry - let audit:csp
   confirm, but manual review beats the scanner catching it last.
 
-## 11. Reference numbers (verified v1.17.9, 2026-12-10)
+## 11. Reference numbers (verified v1.17.10, 2026-12-10)
 
- - sanity.test.js - 638 substring assertions / 0 failing (incl. 4 negative-pair
+ - sanity.test.js - 646 substring assertions / 0 failing (incl. 4 negative-pair
   removals: sec-plot, altimeter+rel-angle, CRS/TAL, Regime/Spread/Brier+NO ROUTE;
   +9 from the 1.10.2 audit round, +5 from GPS-denial recovery, +4 from the
   1.10.3 headline-consensus overhaul, +2 from the 2026-09-25 corroboration gate
@@ -458,7 +458,10 @@ From HISTORY.md "How to bump version in a new session":
        status line, freshness/displacement bounds, all state strings and the
        two restored-sample call sites; APP_CACHE guards revised v46→v47),
     +8 from the 1.17.9 measured-fluidity round (EMA source smoothing, 0.5°
-       gates, zoom-burst pan hold, no-retina tile policy; APP_CACHE v47→v48)
+       gates, zoom-burst pan hold, no-retina tile policy; APP_CACHE v47→v48),
+    +8 from the 1.17.10 tracking-card a11y round (sr-only live region, TTS
+       labels, node-identity keying, session close; the 1.16.5 bar[aria-live]
+       contract consciously REVISED per §1.6; APP_CACHE v48→v49)
  - tests/unit/ - 57 executable fixtures / 0 failing (worker kernel, fuel
    search funnel + Caltex id-table proven against live JSON, WGS84 distance
    arcs, fastDistance mirror parity + 10 skill-adaptation fixtures executing
@@ -484,9 +487,9 @@ From HISTORY.md "How to bump version in a new session":
   (10 toggle cycles, post-GC heap <3 MB, DOM growth <80, no long task >100 ms).
   Golden PNGs: tests/pixel-baseline.spec.js-snapshots/ (8 files, regenerated
   deliberately with --update-snapshots). Axe pin EMPTY since 1.15.0.
- - index.html - ~12275 lines / ~869 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1099-12251 (~777 KB)
+ - index.html - ~12331 lines / ~873 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1105-12307 (~780 KB)
  - worker.js - 316 lines; sw.js - 528 lines; fuel-stations.js - ~430 lines (open-now engine added)
- - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 778700); scripts/build-app.mjs is the only writer of index.html
+ - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 782380); scripts/build-app.mjs is the only writer of index.html
 - ESLint - ecmaVersion 2022 (eslint.config.js:32,46); no-empty with
   allowEmptyCatch:false (eslint.config.js:19). Toolchain current as of 2026-12-06:
   eslint 10.16.0, globals 17.15.0, @eslint/js 10.0.1, @playwright/test 1.65.2

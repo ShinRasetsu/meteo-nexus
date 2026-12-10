@@ -18,9 +18,15 @@ test('tracking card 390x844 -- progress, ETA, local telemetry stacked, 48px taps
   const box = await fuelBtn.boundingBox();
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
-  // Check ETA bar aria-live
+  // 1.17.10 (§1.6 revised from the 1.16.5 bar[aria-live] pin): the visual
+  // ETA bar is NOT a live region (it re-rendered NEXT every ~10 m and
+  // announced the whole bar ~1x/s while driving). A dedicated sr-only
+  // status speaks only meaningful transitions instead.
   const etaBar = page.locator('#tracking-eta-bar');
-  await expect(etaBar).toHaveAttribute('aria-live', 'polite');
+  expect(await etaBar.getAttribute('aria-live')).toBeNull();
+  const srStatus = page.locator('#tracking-sr-status');
+  await expect(srStatus).toHaveAttribute('aria-live', 'polite');
+  await expect(srStatus).toHaveAttribute('aria-atomic', 'true');
 });
 
 test('hud-map will-change', async ({ page }) => {

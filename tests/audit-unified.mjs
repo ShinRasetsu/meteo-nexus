@@ -339,12 +339,14 @@ function inlineChecks() {
       try {
         const specSrc = fs.readFileSync(path.join(repo, 'tests', 'visual-regression.spec.js'), 'utf8')
         const cfgSrc = fs.readFileSync(path.join(repo, 'playwright.config.js'), 'utf8')
-        const checksEta = /tracking-eta-bar/.test(specSrc) && /aria-live/.test(specSrc)
+        // 1.17.10: aria-live moved from the visual bar to the sr-only status
+        // (the bar announced the whole widget ~1x/s while driving).
+        const checksEta = /tracking-eta-bar/.test(specSrc) && /aria-live/.test(specSrc) && /tracking-sr-status/.test(specSrc)
         const checksProgress = /tracking-progress-bar/.test(specSrc) && /will-change/.test(specSrc)
         const checksViewport = /390/.test(cfgSrc) && /844/.test(cfgSrc)
         const checksTaps = /tap-48|48px/.test(specSrc)
         if (!checksEta || !checksProgress || !checksViewport || !checksTaps) {
-          ok = false; msg = 'visual-regression spec not project-matched — missing 390x844 + tracking-eta/progress + 48px + aria-live checks'; err = 'Spec must check #tracking-eta-bar[aria-live] + #tracking-progress-bar[will-change] at 390x844'
+          ok = false; msg = 'visual-regression spec not project-matched — missing 390x844 + tracking-eta/progress + 48px + aria-live checks'; err = 'Spec must check #tracking-eta-bar (not live) + #tracking-sr-status[aria-live] + #tracking-progress-bar[will-change] at 390x844'
         } else if (!hasPixelSpec || goldens.length < 8 || !/toHaveScreenshot/.test(fs.readFileSync(pixelSpec, 'utf8'))) {
           ok = false; msg = `pixel baseline missing — expected 8 golden 390x844 PNGs + toHaveScreenshot comparator, got ${goldens.length}`; err = 'Generate with: npx playwright test tests/pixel-baseline.spec.js --update-snapshots'
         } else {

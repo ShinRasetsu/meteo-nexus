@@ -118,6 +118,47 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.10 — 2026-12-10 (patch: tracking card a11y — rate-limited spoken announcements)
+
+### Bump rationale
+
+Patch bump 1.17.9 → 1.17.10, user-directed *"can you improve it?"* after the tracking-card audit found ONE issue: `#tracking-eta-bar` was `aria-live="polite" aria-atomic="true"` while its NEXT field re-rendered every ~10 m of travel, so a screen reader heard the WHOLE bar re-announced roughly once per second while driving. `APP_CACHE` **v48 → v49**. No commit made — charter §1.2.
+
+### What changed
+
+- **The visual bar is no longer a live region** (`src/index.template.html`): `aria-live`/`aria-atomic` removed. Its text stays in the DOM and is readable on demand.
+- **New `#tracking-sr-status`** (`sr-only`, `role="status"`, `aria-live="polite"`, `aria-atomic="true"`) is the single live region, written by the tracking block (`24-visual-loop.js`):
+  - keyed on **node identity + arrived flag only** (`'1|' + _srNextKey`) — never on the distance text that changes every 10 m;
+  - speaks TTS-friendly messages: *"Navigation active. Node 3, 1.2 kilometers ahead."*, *"Node 4, … ahead."* on node change, *"Arrived at destination."* once, *"Navigation ended."* once on clear (also emitted from `hideTrackingSurfaces` because the loop may be dormant while parked);
+  - distance is read from the already-built `nextTxt` at announcement time — zero extra math per frame;
+  - keys pre-declared (`srKey`, `srShown`) per the hidden-class doctrine.
+- **Conscious §1.6 contract revision:** the 1.16.5 pin `#tracking-eta-bar[aria-live=polite]` (and the unified spec-match that required it) is replaced by the sr-status contract; the audit spec now asserts the bar has NO aria-live and the sr region does. Rationale recorded here, not hidden by deleting the check.
+
+### Live rig proof (Playwright, 390×844, async GPS stub, real OSRM route via activateLiveNavigation)
+
+- Bar `aria-live` = **null**; sr region = **polite**.
+- 20 s of moving GPS with an active route → **2 announcements total** ("Navigation active. Destination, 900 meters ahead.", "Node 1, 910 meters ahead.") versus ~20 for the old live bar.
+- `resetToAuto()` → exactly one **"Navigation ended."** The first rig run caught that this was missing on the reset path (keys were cleared before the (dormant) loop could speak); fixed in `hideTrackingSurfaces` and re-proven.
+- 0 page errors.
+
+### Files touched
+
+`VERSION` → 1.17.10 · `package.json` · `sw.js` (APP_CACHE v49) · `src/index.template.html` (bar de-lived, sr status added) · `src/app/24-visual-loop.js` (sr writer, keys, session close) · `src/app/manifest.json` (byte pin 782380) · `index.html` (generated, 873,196 bytes sha256 `68d23177ca44feaf`) · `tests/visual-regression.spec.js` (§1.6 revised aria-live assertion) · `tests/audit-unified.mjs` (spec-match now requires the sr-status check) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 8 new pins incl. a negative guard on the bar) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+Full pipeline: lint 0 · sanity **646/646** · unit 57/57 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection · Playwright 18/18.
+
+### Blind spots considered (§8)
+
+Races: the sr writer runs on the single rAF chain reading single-writer bridge state; the reset-path announcement runs synchronously in `resetToAuto` before the keys go idle. Leaks: no listeners/timers added (MutationObserver lives only in the test rig). Coercion: keys are strings; `_srNextKey.slice(2)` only for `N-<digits>` (guarded by the DEST/NEXT branches). Off-by-one: announcement fires on identity change, so the first node after route start is not double-spoken (the start message already names it). Unhandled rejections: none. Perf: strictly less work than the live bar (no announcement machinery per frame; one keyed string compare). A11y: the live region now speaks at meaningful-transition cadence; axe pin stays EMPTY. Visual compositing: sr-only node paints nothing; visual-audit inventory byte-stable; pixel goldens unchanged. Residual (documented, not hidden): screen-reader consumers on a phone are rare for a driving HUD, and the exact spoken cadence is only proven in the headless rig, not with a real screen reader on the device.
+
+### PENDING (user device)
+
+Listen to the announcements with a real screen reader (TalkBack/VoiceOver); second-boot v49 update path; standing PENDING list from 1.17.0–1.17.9.
+
+---
+
 ## 1.17.9 — 2026-12-10 (patch: measured navigation fluidity — jitter, lag, zoom latency)
 
 ### Bump rationale

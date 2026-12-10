@@ -716,7 +716,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v48'", "sw.js APP_CACHE v48 — 1.17.9 measured navigation-fluidity fixes (consciously revised per §1.6: v47 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v49'", "sw.js APP_CACHE v49 — 1.17.10 rate-limited sr announcements (consciously revised per §1.6: v48 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -871,7 +871,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v48", "sw.js 1.17.9: APP_CACHE v48 — the fluidity shell needs a new cache key or the deployed v47 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v49", "sw.js 1.17.10: APP_CACHE v49 — the sr-announcement shell needs a new cache key or the deployed v48 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1283,6 +1283,15 @@ assertIncludes(html, "> VISUAL_DEADBAND_SQ && !state._zooming", "1.17.9: follow 
 assertIncludes(html, "state.mapObj.on('zoomstart', () => {", "1.17.9: zoom burst start sets the gesture flag");
 assertIncludes(html, "}, 250);", "1.17.9: 250 ms resume after the last zoom step");
 assertIncludes(html, "detectRetina: false, keepBuffer: 8", "1.17.9: retina tile storm off (30 requests / 2 zoom steps measured at DPR 3)");
+// 1.17.10: TS-paced announcements instead of a chatty live region.
+assertIncludes(html, 'id="tracking-sr-status"', "1.17.10: dedicated sr-only live region for navigation announcements");
+assertIncludes(html, 'role="status" aria-live="polite" aria-atomic="true"', "1.17.10: the sr status is the single live region (role=status + atomic)");
+assert(!/id="tracking-eta-bar"[^>]*aria-live/.test(html), "1.17.10: the visual ETA bar is NOT a live region (it re-rendered NEXT every ~10 m and announced the whole bar ~1x/s while driving)");
+assertIncludes(html, "srKey: null, srShown: false", "1.17.10: announcement keys pre-declared (hidden-class doctrine)");
+assertIncludes(html, "'Arrived at destination.'", "1.17.10: arrival is announced exactly once");
+assertIncludes(html, "'Navigation ended.'", "1.17.10: route end closes the spoken session exactly once");
+assertIncludes(html, "'Node ' + _srNextKey.slice(2)", "1.17.10: node changes are spoken with a TTS-friendly label");
+assertIncludes(html, "const _srKey = '1|' + _srNextKey;", "1.17.10: announcements keyed on node identity + arrival, never on the per-10 m distance text");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
 // 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
 assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.6: basemap stays keyless OSM standard (the CartoDB swap was rig-rejected: 'API KEY REQUIRED')");

@@ -41,7 +41,9 @@
             // route-generation tie-in for the live-ETA key, and the cached STOP
             // composition (all pre-declared per the hidden-class doctrine).
             sigKm: null, sigCur: null, sigTLat: null, sigTLon: null, sigGen: null, routeSig: null,
-            etaGen: null, stopSrc: null, stopTxt: null };
+            etaGen: null, stopSrc: null, stopTxt: null,
+            // 1.17.10: screen-reader announcement key + shown flag.
+            srKey: null, srShown: false };
 
         // 1.16.10 (rev3e hunt round): force-hide the tracking surfaces outside
         // the rAF loop. The loop's own hide path lives inside the shouldShow
@@ -59,6 +61,12 @@
             _trackingEtaKeys.locked = 0;   // sentinel: the loop re-evaluates visibility on the next route
             _trackingEtaKeys.pshow = false;
             _trackingEtaKeys.edgeShow = false;
+            // 1.17.10: close the spoken session HERE on the reset path too —
+            // the loop's else-branch may be dormant while parked, so it cannot
+            // be relied on to announce the end. Keys go to their idle state so
+            // the next route starts a fresh session.
+            if (_trackingEtaKeys.srShown && te && te.sr) updateText(te.sr, 'Navigation ended.');
+            _trackingEtaKeys.srKey = '0'; _trackingEtaKeys.srShown = false;
             _trackingEtaKeys.prog = null; _trackingEtaKeys.edgeProg = null;
             _trackingEtaKeys.progKey = null; _trackingEtaKeys.progCached = null;
         }
@@ -329,7 +337,10 @@
                     dist: document.getElementById('tracking-eta-dist'),
                     eta: document.getElementById('tracking-eta-eta'),
                     progEdge: document.getElementById('tracking-eta-prog'),
-                    progEdgeFill: document.getElementById('tracking-eta-prog-fill')
+                    progEdgeFill: document.getElementById('tracking-eta-prog-fill'),
+                    // 1.17.10: dedicated live region for spoken navigation
+                    // announcements (the bar itself is no longer live).
+                    sr: document.getElementById('tracking-sr-status')
                 });
                 const etaBar = _te.bar;
                 if (etaBar) {
@@ -569,6 +580,39 @@
                             }
                             if (shouldShowBar && _trackingEtaKeys.edgeProg !== prog) { _trackingEtaKeys.edgeProg = prog; progEdgeFill.style.width = prog+'%'; }
                         }
+                        // 1.17.10: spoken announcements, rate-limited to MEANINGFUL
+                        // transitions only (route start, next-node change, arrival).
+                        // Keyed on node identity + arrived flag — NEVER on the
+                        // distance text, which changes every ~10 m. The distance is
+                        // read once at announcement time from the already-built
+                        // nextTxt, so no extra math runs per frame.
+                        const _navSr = window.__METEO_CORE_STATE ? window.__METEO_CORE_STATE.nav : null;
+                        const _srArrived = !!(_navSr && _navSr.arrived);
+                        const _srNextNode = state.routeNodes && state.routeNodes[state.routeNodesCursor || 0];
+                        const _srNextKey = _srArrived ? 'ARRIVED'
+                            : (_srNextNode ? (_srNextNode.id != null ? 'N-' + _srNextNode.id : 'NEXT') : 'DEST');
+                        const _srKey = '1|' + _srNextKey;
+                        if (_srKey !== _trackingEtaKeys.srKey) {
+                            _trackingEtaKeys.srKey = _srKey;
+                            const srEl = _te.sr;
+                            if (srEl) {
+                                // Speech-friendly fragments: the display string
+                                // ('N-3 1.2 KM') split into a label and a spoken
+                                // distance (units expanded for TTS).
+                                const spokenDist = String(nextTxt || '')
+                                    .replace(/^(N-\d+|DEST) /, '')
+                                    .replace(' KM', ' kilometers').replace(' M', ' meters');
+                                const what = _srNextKey === 'DEST' ? 'Destination'
+                                    : _srNextKey === 'NEXT' ? 'Next waypoint'
+                                    : 'Node ' + _srNextKey.slice(2);
+                                const withDist = /^[\d.]/.test(spokenDist) ? what + ', ' + spokenDist : what;
+                                const msg = _srArrived
+                                    ? 'Arrived at destination.'
+                                    : (_trackingEtaKeys.srShown ? '' : 'Navigation active. ') + withDist + ' ahead.';
+                                updateText(srEl, msg);
+                            }
+                        }
+                        _trackingEtaKeys.srShown = true;
                     }
                     // 1.16.8: hide + reset the two progress surfaces when the
                     // route is gone. Everything above is gated behind
@@ -591,6 +635,12 @@
                         }
                         _trackingEtaKeys.prog = null; _trackingEtaKeys.edgeProg = null;
                         _trackingEtaKeys.progKey = null; _trackingEtaKeys.progCached = null;
+                        // 1.17.10: close the spoken session exactly once.
+                        if (_trackingEtaKeys.srKey !== '0') {
+                            _trackingEtaKeys.srKey = '0';
+                            if (_trackingEtaKeys.srShown && _te.sr) updateText(_te.sr, 'Navigation ended.');
+                            _trackingEtaKeys.srShown = false;
+                        }
                     }
                 }
                 // 1.17.7: the recenter countdown chip is REMOVED. Re-centering
