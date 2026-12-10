@@ -539,11 +539,21 @@
                         const curCursor = state.routeNodesCursor || 0;
                         // FIX (P4): key on the int pair before the toFixed —
                         // cursor moves at GPS rate, not frame rate.
-                        const _progKey = curCursor + '/' + totalNodes;
+                        // 1.17.12: progress is REMAINING-based when possible (audit
+                        // finding, verified). The worker's last node sits at
+                        // N x stride, not at the destination (up to 5 km short),
+                        // so the cursor ratio hit 100% while kilometres remained.
+                        // Same quantity the DIST field shows -> tape and distance
+                        // can never disagree. Cursor ratio stays as the fallback.
+                        const _progTotalKm = (typeof state.driveRouteKm === 'number' && state.driveRouteKm > 0) ? state.driveRouteKm : null;
+                        const _rawProg = (rKm2 !== null && _progTotalKm !== null)
+                            ? Math.max(0, Math.min(100, (1 - rKm2 / _progTotalKm) * 100))
+                            : (totalNodes ? (curCursor / totalNodes) * 100 : 0);
+                        const _progKey = Math.round(_rawProg * 10) + '/' + curCursor + '/' + totalNodes;
                         let prog = 0;
                         if (_progKey !== _trackingEtaKeys.progKey) {
                             _trackingEtaKeys.progKey = _progKey;
-                            prog = _trackingEtaKeys.progCached = totalNodes ? Number(((curCursor/totalNodes)*100).toFixed(1)) : 0;
+                            prog = _trackingEtaKeys.progCached = Number(_rawProg.toFixed(1));
                         } else {
                             prog = _trackingEtaKeys.progCached || 0;
                         }

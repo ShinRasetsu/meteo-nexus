@@ -18,7 +18,13 @@
             if (_fetchInFlight) return _fetchInFlight;
             _fetchInFlight = (async () => {
                 try {
-                    state.lastHudLat = lat; state.lastHudLon = lon;
+                    // 1.17.12: lastHudLat/lastHudLon are NOT stamped here anymore
+                    // (audit finding, verified). They are the GPS watch's
+                    // teleport-gate baseline and the derived-motion previous
+                    // fix; stamping them with a coarse boot fetch position made
+                    // the watch reject the first real GNSS fix as a "teleport"
+                    // (300 m / forced 1 s = 1080 km/h). The fetch position lives
+                    // in telemetryCache below (payloadSig consumes that).
                     // FIX-1.4.1: lat/lon stamp at fetch start (payloadSig consumes them),
                     // but the timestamp must stamp ONLY on success — a failed fetch
                     // previously left a fresh timestamp and the GPS freshness gate

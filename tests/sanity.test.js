@@ -716,7 +716,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v50'", "sw.js APP_CACHE v50 — 1.17.11 derived motion fallback (consciously revised per §1.6: v49 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v51'", "sw.js APP_CACHE v51 — 1.17.12 full-project audit fixes (consciously revised per §1.6: v50 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -871,7 +871,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v50", "sw.js 1.17.11: APP_CACHE v50 — the derived-motion shell needs a new cache key or the deployed v49 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v51", "sw.js 1.17.12: APP_CACHE v51 — the audit-fix shell needs a new cache key or the deployed v50 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1298,6 +1298,15 @@ assertIncludes(html, "const effHeading = _dm.heading;", "1.17.11: effective head
 assertIncludes(html, "const effSpeed = _dm.speed;", "1.17.11: effective speed feeds the glitch gate + EMA");
 assertIncludes(html, "_cogOrigin: null,", "1.17.11: moving origin pre-declared (hidden-class doctrine)");
 assertIncludes(html, "fastDistance(origin.lat, origin.lon, fix.lat, fix.lon) >= 100", "1.17.11: derived course needs a 100 m baseline (noise cannot swing it)");
+// 1.17.12: full-project audit (E6) fixes.
+assertIncludes(html, "const _bw = bmp.width, _bh = bmp.height;", "1.17.12: route-radar tile size captured BEFORE bmp.close() (getImageData threw for every tile)");
+assertIncludes(html, "const sanitizeAttr = (str) =>", "1.17.12: attribute-context escaper exists (sanitizeHTML never escapes quotes)");
+assertIncludes(html, 'title="${sanitizeAttr(station.name)}"', "1.17.12: OSM station name escaped for the title attribute (injection sink closed)");
+assertIncludes(html, "const btn = e.currentTarget;", "1.17.12: download button captured before await (currentTarget is null in finally)");
+assertIncludes(html, "let _offlineListGen = 0;", "1.17.12: offline brand list has a re-entrancy generation guard");
+assertIncludes(swSrc, "_apiCacheBytes = Math.max(0, _apiCacheBytes - replacedBytes);", "1.17.12: SW API byte counter subtracts the replaced cache entry");
+assertIncludes(html, "const _progTotalKm = (typeof state.driveRouteKm === 'number' && state.driveRouteKm > 0) ? state.driveRouteKm : null;", "1.17.12: progress tape derives from remaining distance (100% only at the destination)");
+assertIncludes(html, "if (gen !== _offlineListGen) return;", "1.17.12: a newer offline-list render owns the list");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
 // 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
 assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.6: basemap stays keyless OSM standard (the CartoDB swap was rig-rejected: 'API KEY REQUIRED')");

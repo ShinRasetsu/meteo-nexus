@@ -67,8 +67,15 @@
                                 // the _radarCv sharing contract).
                                 if (_radarCv.width !== bmp.width || _radarCv.height !== bmp.height) { _radarCv.width = bmp.width; _radarCv.height = bmp.height; }
                                 _radarCx.drawImage(bmp, 0, 0);
+                                // 1.17.12: size captured BEFORE close (audit
+                                // finding, verified). An ImageBitmap's
+                                // width/height read 0 once detached, so the old
+                                // order made getImageData(0,0,0,0) throw for
+                                // EVERY tile job and the route-node radar
+                                // silently produced nothing.
+                                const _bw = bmp.width, _bh = bmp.height;
                                 bmp.close && bmp.close();
-                                tileData.set(tx + ',' + ty, _radarCx.getImageData(0, 0, bmp.width, bmp.height).data);
+                                tileData.set(tx + ',' + ty, _radarCx.getImageData(0, 0, _bw, _bh).data);
                             } catch (e) { console.debug('[radar] route tile fetch failed:', e && e.message); }
                         })());
                     }

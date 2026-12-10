@@ -256,10 +256,10 @@
                               + (amenityNames.length > 4 ? ` +${amenityNames.length - 4}` : '')
                             : '<span class="text-gray-400">None listed</span>';
                         const addressLine = station.address
-                            ? `<div class="truncate" title="${sanitizeHTML(String(station.address))}">${sanitizeHTML(String(station.address))}</div>` : '';
+                            ? `<div class="truncate" title="${sanitizeAttr(String(station.address))}">${sanitizeHTML(String(station.address))}</div>` : '';
                         popupContent.innerHTML = `
                             <div class="text-center font-sans w-44">
-                                <b class="text-brand-orange text-xs uppercase tracking-widest block mb-1 truncate" title="${sanitizeHTML(station.name)}">${sanitizeHTML(station.name)}</b>
+                                <b class="text-brand-orange text-xs uppercase tracking-widest block mb-1 truncate" title="${sanitizeAttr(station.name)}">${sanitizeHTML(station.name)}</b>
                                 <div class="text-[10px] text-gray-400 font-mono mb-2">${sanitizeHTML(this.getConfig().variant)} &bull; ${sanitizeHTML(Number(station.dist).toFixed(1))}km</div>
                                 <div class="text-left text-[9px] font-mono text-gray-400 mb-2 leading-relaxed space-y-0.5 text-wrap">
                                     <div><span class="uppercase tracking-widest mr-1">Fuels</span>${fuelChips}</div>
@@ -309,6 +309,12 @@
                         const origin = wps[0].latLng || L.latLng(state.autoCoords.lat, state.autoCoords.lon);
                         const dest = wps[wps.length - 1].latLng;
                         state.routeNodes = null; state.originalRouteNodes = null; state.routeNodesCursor = 0; state.originalRouteNodesCursor = 0; state.lastIntelFetch = 0; state._lastRoute = null;
+                        // 1.17.12: clear the card totals + bump the route generation too
+                        // (audit finding) — otherwise DIST showed the OLD total with the
+                        // new cursor, and a same-total re-route could resurrect a frozen
+                        // STOP clock. Mirrors resetToAuto.
+                        state.driveRouteKm = null; state.driveRouteMeters = null;
+                        state._routeGen = (state._routeGen || 0) + 1;
                         if (state.intelFetchAbortController) state.intelFetchAbortController.abort();
                         state.routeCtrl.setWaypoints([origin, L.latLng(station.lat, station.lon), dest]);
                         // FIX: persist the inserted waypoint — a reload mid-
@@ -485,6 +491,9 @@
                         state.routeNodes = null; state.originalRouteNodes = null;
                         state.routeNodesCursor = 0; state.originalRouteNodesCursor = 0;
                         state.lastIntelFetch = 0; state._lastRoute = null;
+                        // 1.17.12: same totals/generation reset as the pitstop branch.
+                        state.driveRouteKm = null; state.driveRouteMeters = null;
+                        state._routeGen = (state._routeGen || 0) + 1;
                         if (state.intelFetchAbortController) { state.intelFetchAbortController.abort(); state.intelFetchAbortController = null; }
                         initRoute(wps); 
                     }

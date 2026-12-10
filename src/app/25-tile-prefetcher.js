@@ -29,39 +29,49 @@
             try {
                 if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
                 const zooms = [14, 15, 16];
+                const TILE_BUDGET = 1500;
                 const tileSet = new Set();
-                state.currentRouteCoords.forEach(coord => {
-                    zooms.forEach(z => {
+                // 1.17.12: budget cap enforced DURING the build (audit finding,
+                // verified from source). Dense geometry x 3 zooms x 9 tiles was
+                // fully materialised (~27 URLs per polyline point, tens of
+                // thousands of template strings + Set nodes) only to be sliced
+                // to 1500. Insertion order is the same, so the resulting URL
+                // list is identical to the old slice.
+                let budgetHit = false;
+                outer: for (const coord of state.currentRouteCoords) {
+                    for (const z of zooms) {
                         const x = lon2tile(coord.lng || coord.lon, z);
                         const y = lat2tile(coord.lat, z);
                         // 1.17.6: unchanged OSM host — the CartoDB swap was
                         // rig-rejected ("API KEY REQUIRED" tiles). Prefetch
                         // keeps building the same URLs the map displays.
                         const s = ['a', 'b', 'c'][Math.abs(x + y) % 3];
-                        for(let dx = -1; dx <= 1; dx++) { for(let dy = -1; dy <= 1; dy++) { tileSet.add(`https://${s}.tile.openstreetmap.org/${z}/${x+dx}/${y+dy}.png`); } }
-                    });
-                });
-                // FIX: budget cap — dense geometry x 3 zooms x 9 tiles could
-                // exceed ~10k URLs (~150 MB attempted into a 50 MB LRU,
-                // put/evict churn mid-download). Cap at 1500 highest-value
-                // tiles (insertion order = route order x zoom).
-                let urls = Array.from(tileSet);
-                if (urls.length > 1500) {
-                    console.info(`Offline tiles: route needs ${urls.length}, capping at 1500 (50 MB LRU budget).`);
-                    urls = urls.slice(0, 1500);
+                        for(let dx = -1; dx <= 1; dx++) { for(let dy = -1; dy <= 1; dy++) {
+                            tileSet.add(`https://${s}.tile.openstreetmap.org/${z}/${x+dx}/${y+dy}.png`);
+                            if (tileSet.size >= TILE_BUDGET) { budgetHit = true; break outer; }
+                        } }
+                    }
                 }
+                const urls = Array.from(tileSet);
+                if (budgetHit) console.info(`Offline tiles: route exceeds the ${TILE_BUDGET}-tile budget, capping (50 MB LRU budget).`);
                 const cache = await caches.open('meteonexus-map-cache');
                 let failedTiles = 0;  // Tally of tiles whose fetch/cache.put failed
                 const concurrency = 5;
                 for (let i = 0; i < urls.length; i += concurrency) {
                     if (prefetchSignal.aborted) { console.info('Offline tiles: superseded by a newer route, stopping.'); break; }
                     const batch = urls.slice(i, i + concurrency);
+                    // 1.17.12: pacing sleep only when the batch actually hit the
+                    // network (audit finding, verified). A fully cached route
+                    // used to burn 50 ms x 300 batches (~15 s) holding
+                    // isCachingMap true for zero traffic.
+                    let fetchedInBatch = 0;
                     await Promise.all(batch.map(async (url) => {
                         // Individual tile errors never block the batch; they are
                         // tallied so the completion log can be inspected.
                         try {
                             const res = await cache.match(url);
                             if (!res) {
+                                fetchedInBatch++;
                                 const fetchRes = await fetch(url, { mode: 'no-cors', credentials: 'omit', signal: prefetchSignal });
                                 if (fetchRes.ok || fetchRes.type === 'opaque') await cache.put(url, fetchRes.clone());
                             }
@@ -71,7 +81,7 @@
                             failedTiles++;
                         }
                     }));
-                    await new Promise(r => setTimeout(r, 50));
+                    if (fetchedInBatch > 0) await new Promise(r => setTimeout(r, 50));
                 }
                 console.info(`Offline tiles: ${urls.length - failedTiles}/${urls.length} cached for the active route.`);
                 // FIX-1.4.1b (H1): the SW never sees these tile puts (opaque,

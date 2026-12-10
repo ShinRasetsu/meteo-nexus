@@ -254,11 +254,19 @@
                 if (magCalState.capturing) finishMagCalCapture();
             }, 12000);
 
-            // Make sure the canvas repaints every frame during capture.
-            const tick = () => {
+            // Make sure the canvas repaints during capture.
+            // 1.17.12: capped at ~15 Hz (audit finding, verified). At 60 Hz this
+            // redrew up to 600 rects + rewrote ~12 DOM nodes per frame for a
+            // 12 s capture whose visible state changes a handful of times.
+            // Sampling is unaffected (it happens in the sensor handler).
+            let _lastDraw = 0;
+            const tick = (t) => {
                 if (!magCalState.capturing) return;
-                drawMagCalCanvas();
-                updateMagCalUI();
+                if (t - _lastDraw >= 66) {
+                    _lastDraw = t;
+                    drawMagCalCanvas();
+                    updateMagCalUI();
+                }
                 magCalState.rafId = requestAnimationFrame(tick);
             };
             magCalState.rafId = requestAnimationFrame(tick);

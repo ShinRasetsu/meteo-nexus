@@ -52,4 +52,9 @@
             temp.textContent = str;
             return temp.innerHTML;
         };
+        // 1.17.12: ATTRIBUTE-context escaper (audit finding, verified). The
+        // text-node round trip above escapes & < > but never quotes, so it is
+        // unsafe inside title="...". OSM station names are third-party input;
+        // with 'unsafe-inline' in the CSP an injected handler would execute.
+        const sanitizeAttr = (str) => sanitizeHTML(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 

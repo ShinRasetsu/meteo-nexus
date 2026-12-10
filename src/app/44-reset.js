@@ -28,9 +28,16 @@
         };
 
         // Render offline brand list with freshness status
+        // 1.17.12: re-entrancy guard (audit finding, verified). Init called this
+        // twice in one tick (onBrandChange + an "initial render" line) and rapid
+        // brand switches fire it again; the two async runs interleaved at their
+        // awaits and appended every row twice. A generation token makes the
+        // newest run the only one allowed to write.
+        let _offlineListGen = 0;
         async function renderOfflineBrandList() {
             const list = DOM.fuel.offlineBrandList;
             if (!list) return;
+            const gen = ++_offlineListGen;
             list.innerHTML = '';
             let mod = null;
             // 1.16.4: the dynamic import CAN reject (corrupt SW-cached copy,
@@ -47,6 +54,7 @@
             
             for (const brand of brands) {
                 const freshness = await mod.StationLoader.getFreshness(brand);
+                if (gen !== _offlineListGen) return; // a newer render owns the list now
                 const brandName = brand.charAt(0).toUpperCase() + brand.slice(1);
                 const sizeMB = (freshness.size / (1024 * 1024)).toFixed(1);
                 let statusHtml, btnHtml;
@@ -86,10 +94,15 @@
             // Attach click handlers
             list.querySelectorAll('.download-brand-btn').forEach(btn => {
                 btn.addEventListener('click', async (e) => {
-                    const brand = e.currentTarget.dataset.brand;
-                    const origText = e.currentTarget.innerHTML;
-                    e.currentTarget.disabled = true;
-                    e.currentTarget.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Downloading...';
+                    // 1.17.12: capture the button NOW (audit finding, verified).
+                    // e.currentTarget is null after the first await (dispatch is
+                    // over), so the finally block threw and the list never
+                    // re-rendered while the button stayed disabled.
+                    const btn = e.currentTarget;
+                    const brand = btn.dataset.brand;
+                    const origText = btn.innerHTML;
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Downloading...';
                     try {
                         const mod = await getFuelStationsModule();
                         // force: the button literally says Refresh/Update —
@@ -99,7 +112,7 @@
                     } catch (err) {
                         console.error(`Download ${brand} failed:`, err);
                     } finally {
-                        e.currentTarget.disabled = false;
+                        btn.disabled = false;
                         renderOfflineBrandList();
                     }
                 });

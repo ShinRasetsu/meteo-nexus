@@ -3,7 +3,7 @@
 // the old shell indefinitely — no index.html change alone ever reaches an
 // installed client. MAP/API/CDN names stay fixed so tiles + telemetry
 // survive version bumps (activate purges only unknown names).
-const APP_CACHE = 'meteonexus-app-v50';
+const APP_CACHE = 'meteonexus-app-v51';
 const API_CACHE = 'meteonexus-api-cache-v2';
 const MAP_CACHE = 'meteonexus-map-cache';
 const CDN_CACHE = 'meteonexus-cdn-cache-v1';
@@ -175,8 +175,9 @@ async function swrFetch(request, cacheName, maxAgeMs) {
                         const headers = new Headers(clone.headers);
                         headers.set('X-SW-Cached-At', String(Date.now()));
                         const tagged = new Response(clone.body, { status: clone.status, statusText: clone.statusText, headers });
+                        const _prevB = _respBytes(existing);
                         bgCache.put(request, tagged)
-                            .then(() => trackApiCachePut(bgCache, tagged))
+                            .then(() => trackApiCachePut(bgCache, tagged, _prevB))
                             .catch((e) => { console.debug('SW bg cache.put failed (intentional silencer):', e && e.message); });
                     }).catch(() => {}))
                     .catch(() => {});
@@ -194,7 +195,7 @@ async function swrFetch(request, cacheName, maxAgeMs) {
             headers.set('X-SW-Cached-At', String(Date.now()));
             const tagged = new Response(clone.body, { status: clone.status, statusText: clone.statusText, headers });
             cache.put(request, tagged)
-                .then(() => trackApiCachePut(cache, tagged))
+                .then(() => trackApiCachePut(cache, tagged, _respBytes(cachedRaw)))
                 .catch((e) => { console.debug('SW cache.put failed (intentional silencer):', e && e.message); });
             return netRes;
         }
@@ -223,9 +224,19 @@ let _apiCacheBytes = 0;
 let _apiEvicting = null;  // in-flight eviction promise (latch) — see FIX-1.4.1 (B12)
 const API_CACHE_MAX_BYTES = 25 * 1024 * 1024;
 
-async function trackApiCachePut(cache, response) {
-    const cl = parseInt(response.headers.get('content-length'), 10);
-    _apiCacheBytes += cl > 0 ? cl : 15000;  // consistent fallback for insert and evict
+// 1.17.12: a put on an existing URL REPLACES the entry, so the replaced
+// entry's bytes must be subtracted first (audit finding, verified). Without
+// this, every SWR refresh of the same telemetry URL added a full copy to the
+// counter while the cache held one entry - after hours the counter dwarfed
+// the real cache and eviction deleted genuinely cached API responses.
+const _respBytes = (res) => {
+    if (!res) return 0;
+    const cl = parseInt(res.headers.get('content-length'), 10);
+    return cl > 0 ? cl : 15000;  // consistent fallback for insert and evict
+};
+async function trackApiCachePut(cache, response, replacedBytes = 0) {
+    _apiCacheBytes = Math.max(0, _apiCacheBytes - replacedBytes);
+    _apiCacheBytes += _respBytes(response);
     if (_apiCacheBytes > API_CACHE_MAX_BYTES) await evictOldestApiEntries(cache);
 }
 async function evictOldestApiEntries(cache) {

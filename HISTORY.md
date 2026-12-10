@@ -118,6 +118,55 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.12 — 2026-12-10 (patch: full-project audit round — 8 verified defects fixed)
+
+### Bump rationale
+
+Patch bump 1.17.11 → 1.17.12, user-directed *"audit the whole project for possible wrong implementation, possible performance and accuracy improvement"*. Three fresh-context hunters swept accuracy, 60 Hz performance and wrong-implementations/lifecycle territories in parallel; **every candidate was hand-verified against source before applying** (charter §0 E6). `APP_CACHE` **v50 → v51**. No commit made at write time — charter §1.2.
+
+### Applied (hand-verified, 8)
+
+**HIGH**
+1. `05-route-node-radar.js` — `bmp.width/height` were read AFTER `bmp.close()`, which zeroes them; `getImageData(0,0,0,0)` throws for every tile job (swallowed), so per-route-node radar has silently produced nothing since the 1.15.1 pooling change. Size now captured before close.
+2. `45-fuel-manager.js:259,262` + `19-hour-index.js` — `sanitizeHTML` round-trips through a text node, which never escapes quotes, yet it was interpolated into `title="..."` with OSM-sourced station names. With `'unsafe-inline'` in the CSP an injected `onmouseover` would execute. New `sanitizeAttr` (`& " ' < >`) used in attribute context; text context unchanged.
+
+**MED**
+3. `43-fetch-data.js` — `fetchData` stamped `lastHudLat/lastHudLon`, the GPS watch's teleport-gate baseline; a coarse boot fetch position then made the watch reject the first real GNSS fix as a 1080 km/h "teleport". The fetch position stays in `telemetryCache` (payloadSig); the watch is the single writer again.
+4. `44-reset.js` — `e.currentTarget` read after two awaits in `finally` is null: the assignment threw, the brand list never re-rendered, the button stayed disabled. Button captured before the await.
+5. `25-tile-prefetcher.js` — the full route tile URL Set was materialised (~27 strings per polyline point) only to be sliced to 1500. Budget now enforced during the build (identical insertion order → identical URL list).
+6. `24-visual-loop.js` progress tape — cursor ratio reached 100% at the LAST NODE (up to ~5 km short of the destination). Progress now derives from the same remaining value DIST shows, clamped 0-100, with the cursor ratio as fallback.
+
+**LOW**
+7. `25-tile-prefetcher.js` pacing — the 50 ms inter-batch sleep ran even when every tile was a cache hit (~15 s wall time on a cached route holding `isCachingMap` true). Sleep only after a batch that actually fetched.
+8. `29-mag-calibration.js` draw loop capped at ~15 Hz (was a full canvas repaint + ~12 DOM writes at 60 Hz for 12 s; sampling untouched), plus the audit's `sw.js` byte-counter fix: `trackApiCachePut` now subtracts the replaced entry's bytes (repeated SWR refreshes of one URL inflated the counter until eviction deleted real API cache entries).
+
+### Consciously deferred (rationale recorded, not hidden)
+
+- **Brier duplicate snapshots inflating `n`** (36 entries/hour from the 5-min × 3-lead writer): fixing it changes what the skill adapter learns from; that is a product/statistics decision, not a patch fix.
+- **No-model-reporting hour rendered as 0% dry consensus**: changes headline semantics; the quorum rule + LOW CONF dot already flag it. Product decision.
+- **`PRECIP_MIN_MM` boundary (`<=` vs `<`)**: the wetness ramp contributes 0 at exactly 0.1 mm anyway; aligning the UI WET label is a semantics decision.
+- Per-frame key strings in the tracking block and 180 trig/s in the dead-reckoning projection: measured trivial (the project's long-standing micro-opt class).
+- Follow-pan deadband stepping (~1.1 m at ~15 Hz): lowering it would drive `panTo` from ~15×/s to 60×/s and increase tile churn (measured 24 updates/s) on the exact path reported as laggy; ≤1.5 px steps at z18 are imperceptible.
+- `bmp.close()`-style ordering and other classes the scanners cannot see: the two HIGH fixes above are exactly that class and were only found by executing the code paths.
+
+### Files touched
+
+`VERSION` → 1.17.12 · `package.json` · `sw.js` (APP_CACHE v51 + API byte-counter fix) · `src/app/05-route-node-radar.js` · `src/app/19-hour-index.js` · `src/app/24-visual-loop.js` · `src/app/25-tile-prefetcher.js` · `src/app/29-mag-calibration.js` · `src/app/33-gps-tracking.js` (unchanged this round) · `src/app/39-normalize-telemetry.js` · `src/app/43-fetch-data.js` · `src/app/44-reset.js` · `src/app/45-fuel-manager.js` · `src/app/manifest.json` (byte pin 791386) · `index.html` (generated, 882,202 bytes sha256 `ee8740746c047680`) · `tests/sanity.test.js` (APP_CACHE guards revised per §1.6 + 8 new pins) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+lint 0 · sanity 651/651 → new pins make it 659 · unit 66/66 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection. The two HIGH fixes were verified by reading the executed code paths (ImageBitmap detach semantics; text-node escaping) and the hunter's in-Chromium probes.
+
+### Blind spots considered (§8)
+
+Each fix re-checked against races, leaks, coercion and off-by-one: the radar size capture is synchronous; the attribute escaper is pure; the `lastHudLat` removal restores a single-writer invariant; the button capture removes a null deref; the prefetch early exit preserves insertion order exactly; the progress formula clamps to [0,100]; the SW counter is floored at 0. Residual: the phone's real driving conditions remain unproven here; the deferred items above stay open by design.
+
+### PENDING (user device)
+
+Real-drive pass confirming: route-node WET badges appear again, a station named with quotes is inert, boot tracking starts on the first real fix, and the progress tape only completes at the destination; second-boot v51 update path.
+
+---
+
 ## 1.17.11 — 2026-12-10 (patch: derived course/speed when the device omits them)
 
 ### Bump rationale

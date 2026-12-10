@@ -39,7 +39,9 @@
             // rendered local time — producing the "I'm at 06:47 but the chart says 23:00"
             // confusion. Open-Meteo guarantees utc_offset_seconds when timezone=auto.
             if (typeof dCurr.utc_offset_seconds === 'number') state.utcOffsetSec = dCurr.utc_offset_seconds;
-            if (state.telemetryCache && state.telemetryCache.lat) {
+            // 1.17.12: finite check, not truthiness (audit finding) — lat exactly
+            // 0.0 at the equator kept the PREVIOUS region's weight table.
+            if (state.telemetryCache && Number.isFinite(state.telemetryCache.lat)) {
                 WeatherEnsemble.setActiveWeights(state.telemetryCache.lat, state.telemetryCache.lon);
             }
             let curr = dCurr.current;
@@ -82,6 +84,11 @@
             // Modern Web Guidance (js guide): yield after the bulk pass so the
             // model-ensemble consensus work below starts on a free main thread.
             await yieldToMain();
+            // 1.17.12: re-assert the regime table after the yield (audit finding,
+            // verified) — a concurrent timeline render can call restoreWeights()
+            // inside this window, silently swapping the weights used below.
+            // Memoized per regime, so this is free when nothing changed.
+            if (state.telemetryCache && Number.isFinite(state.telemetryCache.lat)) WeatherEnsemble.setActiveWeights(state.telemetryCache.lat, state.telemetryCache.lon);
             const maxSlice = Math.min(nowIndex + 24, totalLen);
             const sliceLen = maxSlice - nowIndex;
 
@@ -173,6 +180,7 @@
             // were counted as fully-healthy 0 mm votes, which would push the consensus
             // silently toward "STABLE" even when the actually-live models agreed on rain.
             await yieldToMain();
+            if (state.telemetryCache && Number.isFinite(state.telemetryCache.lat)) WeatherEnsemble.setActiveWeights(state.telemetryCache.lat, state.telemetryCache.lon); // 1.17.12: same re-assert as above
             for (const _m of WeatherEnsemble.models) {
                 const a = precipModels[_m];
                 // OPT-1.4.1: isSentinelDead is the exact sentinelDead probe extracted
