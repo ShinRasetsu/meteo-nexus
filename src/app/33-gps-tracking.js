@@ -270,7 +270,13 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                                 if (state.mapHeading !== null && Math.abs(hDelta) <= MAP_ROT_DEADBAND_DEG) {
                                     state._cogSustainStreak = 0;
                                 } else if (state.mapHeading === null || Math.abs(hDelta) <= MAP_ROT_NEAR_CURRENT_DEG || _selfConsistentCapped) {
-                                    state.mapHeading = gpsHeading;
+                                    // 1.17.9: accepted COG is EMA-smoothed at the source.
+                                    // Raw ±3° fixes were fed to the 60 Hz lerp every
+                                    // second, so the map AND arrow wobbled continuously.
+                                    // Full accepts (>90° rescue below) stay raw so a
+                                    // genuine new course still converges in 3 fixes.
+                                    if (state.mapHeading === null) state.mapHeading = gpsHeading;
+                                    else state.mapHeading = ((state.mapHeading + hDelta * MAP_COG_EMA_ALPHA) % 360 + 360) % 360;
                                     state._cogSustainStreak = 0;
                                 } else if (selfConsistent) {
                                     // 1.16.4: sustained-new-course rescue. The 1.16.1 cap
@@ -426,7 +432,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
                 const seedRot = (state.mapObj.getZoom() < DRIVE_NORTH_Z || state.visual.heading === null)
                     ? 0
-                    : Math.round(state.visual.heading * 10) / 10;
+                    : Math.round(state.visual.heading * 2) / 2;
                 if (seedRot !== state.lastCssHeading) {
                     applyHudCssRotation(seedRot);
                     state.lastCssHeading = seedRot;
@@ -783,7 +789,12 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
-                detectRetina: true, keepBuffer: 8, updateWhenIdle: false, updateWhenZooming: true, updateInterval: 25
+                // 1.17.9: detectRetina OFF. Measured 30 tile requests for two
+                // wheel steps at DPR 3 — Leaflet's retina mode requests zoom+1
+                // tiles (4× the fetches) for crispness the driver cannot use at
+                // speed. Roads are high-contrast true-color; latency matters
+                // more. keepBuffer 8 stays for fast-pan coverage.
+                detectRetina: false, keepBuffer: 8, updateWhenIdle: false, updateWhenZooming: true, updateInterval: 25
                 // 1.16.10 (rev3): was 100. The tile layer paces its refresh
                 // during a zoom; at 100ms a live pinch waited up to a tenth of a
                 // second per level before new tiles even started (the "high
@@ -871,11 +882,23 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // move) nothing re-centered the map afterward, so the pin drifted
             // off-center after every zoom (user report 2026-09-25). Google
             // navigation keeps you anchored; panTo on zoomend does the same.
+            // 1.17.9: gesture-scoped zoom flag. Wheel/pinch emit a zoom for
+            // every step; hold the follow pan for the whole burst + 250 ms.
+            state.mapObj.on('zoomstart', () => {
+                state._zooming = true;
+                if (state._zoomResumeTimer) { clearTimeout(state._zoomResumeTimer); state._zoomResumeTimer = null; }
+            });
             state.mapObj.on('zoomend', () => {
+                if (state._zoomResumeTimer) clearTimeout(state._zoomResumeTimer);
+                state._zoomResumeTimer = setTimeout(() => {
+                    state._zoomResumeTimer = null;
+                    state._zooming = false;
+                }, 250);
                 if (state.tacticalMode > 0) {
                     const overviewNorth = state.mapObj.getZoom() < DRIVE_NORTH_Z;
                     const target = (overviewNorth || state.visual.heading === null) ? 0 : state.visual.heading;
-                    const targetR = Math.round(target * 10) / 10;
+                    // 1.17.9: 0.5° — same gate as the rAF writer.
+                    const targetR = Math.round(target * 2) / 2;
                     // 1.14.1: lock-gate the rotation write. While drag-unlocked
                     // the map's rotation is FROZEN by contract (dragstart
                     // comment: "the existing rotation stays frozen at whatever

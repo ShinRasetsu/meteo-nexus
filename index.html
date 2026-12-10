@@ -2832,6 +2832,9 @@ grid inside #sec-telemetry, not the page landmark. -->
             _recenterTimer: null, _recenterLockTimer: null, _recenterDeadline: null,
             // 1.17.5: zoom-feedback chip timer + text cache (screen-locked scale readout).
             _zoomChipTimer: null, _zoomChipText: '',
+            // 1.17.9: gesture-scoped zoom flag — the 60 Hz follow pan must not
+            // fight a zoom animation while tiles are streaming in.
+            _zooming: false, _zoomResumeTimer: null,
             // 1.14.1: verdict-coord scratch — the coords the CURRENT payload was
             // fetched for; the radar displacement gate compares restored samples
             // against these, not against Date-of-sample (a fresh-but-25km-back
@@ -3405,6 +3408,8 @@ let delta = heading - state.lastHeading;
                                               // noisy COG fix moves the map ~0.5° before
                                               // the next fix corrects it
         const MAP_ROT_DEADBAND_DEG = 2.5;      // 1.17.3: ignore sub-noise COG drift at the source (arrow/map jitter)
+        const MAP_COG_EMA_ALPHA = 0.35;        // 1.17.9: smooth accepted COG at the 1 Hz source — the 60 Hz lerp
+                                              // was chasing raw ±3° fix-to-fix noise (~5°/s of visible wobble).
         const MAP_ROT_NEAR_CURRENT_DEG = 35;  // single-fix jump tolerance vs current rotation
         const MAP_ROT_SELF_CONSISTENT_DEG = 25; // repeat tolerance: a real turn sustains its
                                               // new course on the NEXT fix, a glitch does not
@@ -3558,7 +3563,11 @@ let delta = heading - state.lastHeading;
                 // accumulated delta crosses the band again (~7cm of resumed motion).
                 const dPanLat = state.visual.lat - _lastPanLat;
                 const dPanLon = state.visual.lon - _lastPanLon;
-                if ((dPanLat * dPanLat + dPanLon * dPanLon) > VISUAL_DEADBAND_SQ) {
+                // 1.17.9: hold still during a zoom gesture. A 60 Hz panTo while
+                // Leaflet is animating/streaming zoom tiles makes the map slide
+                // under the gesture and stalls the fallback frame (the 1.16.10
+                // blank/10s-latency class). Resume 250 ms after the last zoom.
+                if ((dPanLat * dPanLat + dPanLon * dPanLon) > VISUAL_DEADBAND_SQ && !state._zooming) {
                     _PAN_TO_LATLON[0] = state.visual.lat;
                     _PAN_TO_LATLON[1] = state.visual.lon;
                     state.mapObj.panTo(_PAN_TO_LATLON, _PAN_TO_OPTS);
@@ -3580,8 +3589,11 @@ let delta = heading - state.lastHeading;
                     // with no perceptible difference (the user-visible resolution
                     // was already 0.1 deg at the dashboard layer).
                     const overviewNorth = state.mapObj.getZoom() < DRIVE_NORTH_Z;
+                    // 1.17.9: 0.5° gate (was 0.1°). Measured ~48 style writes/s
+                    // on a moving phone; 0.5° is sub-pixel at road zoom and
+                    // cuts the map+2-pane recalc storm ~5×.
                     const cssRotRounded = state.visual.heading !== null
-                        ? Math.round((overviewNorth ? 0 : state.visual.heading) * 10) / 10
+                        ? Math.round((overviewNorth ? 0 : state.visual.heading) * 2) / 2
                         : null;
                     if (cssRotRounded !== null && cssRotRounded !== state.lastCssHeading) {
                         // Single writer: map + popup pane + upright marker pane
@@ -3601,7 +3613,9 @@ let delta = heading - state.lastHeading;
             // updates: north-up map, the arrow must follow the true heading.
             const _arrowFrozen = state.tacticalMode > 0 && !state.isMapLocked;
             if (!_arrowFrozen && state.visual.heading !== null) {
-                const arrowRounded = Math.round(state.visual.heading * 10) / 10;
+                // 1.17.9: same 0.5° gate as the map rotation — the arrow and
+                // map must stay in lockstep, with no 0.1° micro-step wobble.
+                const arrowRounded = Math.round(state.visual.heading * 2) / 2;
                 if (arrowRounded !== state.lastArrowHeading) {
                     DOM.hudMap.style.setProperty('--user-heading', `${arrowRounded}deg`);
                     state.lastArrowHeading = arrowRounded;
@@ -5447,7 +5461,13 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                                 if (state.mapHeading !== null && Math.abs(hDelta) <= MAP_ROT_DEADBAND_DEG) {
                                     state._cogSustainStreak = 0;
                                 } else if (state.mapHeading === null || Math.abs(hDelta) <= MAP_ROT_NEAR_CURRENT_DEG || _selfConsistentCapped) {
-                                    state.mapHeading = gpsHeading;
+                                    // 1.17.9: accepted COG is EMA-smoothed at the source.
+                                    // Raw ±3° fixes were fed to the 60 Hz lerp every
+                                    // second, so the map AND arrow wobbled continuously.
+                                    // Full accepts (>90° rescue below) stay raw so a
+                                    // genuine new course still converges in 3 fixes.
+                                    if (state.mapHeading === null) state.mapHeading = gpsHeading;
+                                    else state.mapHeading = ((state.mapHeading + hDelta * MAP_COG_EMA_ALPHA) % 360 + 360) % 360;
                                     state._cogSustainStreak = 0;
                                 } else if (selfConsistent) {
                                     // 1.16.4: sustained-new-course rescue. The 1.16.1 cap
@@ -5603,7 +5623,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
                 const seedRot = (state.mapObj.getZoom() < DRIVE_NORTH_Z || state.visual.heading === null)
                     ? 0
-                    : Math.round(state.visual.heading * 10) / 10;
+                    : Math.round(state.visual.heading * 2) / 2;
                 if (seedRot !== state.lastCssHeading) {
                     applyHudCssRotation(seedRot);
                     state.lastCssHeading = seedRot;
@@ -5960,7 +5980,12 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
-                detectRetina: true, keepBuffer: 8, updateWhenIdle: false, updateWhenZooming: true, updateInterval: 25
+                // 1.17.9: detectRetina OFF. Measured 30 tile requests for two
+                // wheel steps at DPR 3 — Leaflet's retina mode requests zoom+1
+                // tiles (4× the fetches) for crispness the driver cannot use at
+                // speed. Roads are high-contrast true-color; latency matters
+                // more. keepBuffer 8 stays for fast-pan coverage.
+                detectRetina: false, keepBuffer: 8, updateWhenIdle: false, updateWhenZooming: true, updateInterval: 25
                 // 1.16.10 (rev3): was 100. The tile layer paces its refresh
                 // during a zoom; at 100ms a live pinch waited up to a tenth of a
                 // second per level before new tiles even started (the "high
@@ -6048,11 +6073,23 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // move) nothing re-centered the map afterward, so the pin drifted
             // off-center after every zoom (user report 2026-09-25). Google
             // navigation keeps you anchored; panTo on zoomend does the same.
+            // 1.17.9: gesture-scoped zoom flag. Wheel/pinch emit a zoom for
+            // every step; hold the follow pan for the whole burst + 250 ms.
+            state.mapObj.on('zoomstart', () => {
+                state._zooming = true;
+                if (state._zoomResumeTimer) { clearTimeout(state._zoomResumeTimer); state._zoomResumeTimer = null; }
+            });
             state.mapObj.on('zoomend', () => {
+                if (state._zoomResumeTimer) clearTimeout(state._zoomResumeTimer);
+                state._zoomResumeTimer = setTimeout(() => {
+                    state._zoomResumeTimer = null;
+                    state._zooming = false;
+                }, 250);
                 if (state.tacticalMode > 0) {
                     const overviewNorth = state.mapObj.getZoom() < DRIVE_NORTH_Z;
                     const target = (overviewNorth || state.visual.heading === null) ? 0 : state.visual.heading;
-                    const targetR = Math.round(target * 10) / 10;
+                    // 1.17.9: 0.5° — same gate as the rAF writer.
+                    const targetR = Math.round(target * 2) / 2;
                     // 1.14.1: lock-gate the rotation write. While drag-unlocked
                     // the map's rotation is FROZEN by contract (dragstart
                     // comment: "the existing rotation stays frozen at whatever

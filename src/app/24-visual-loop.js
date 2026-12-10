@@ -102,6 +102,8 @@
                                               // noisy COG fix moves the map ~0.5° before
                                               // the next fix corrects it
         const MAP_ROT_DEADBAND_DEG = 2.5;      // 1.17.3: ignore sub-noise COG drift at the source (arrow/map jitter)
+        const MAP_COG_EMA_ALPHA = 0.35;        // 1.17.9: smooth accepted COG at the 1 Hz source — the 60 Hz lerp
+                                              // was chasing raw ±3° fix-to-fix noise (~5°/s of visible wobble).
         const MAP_ROT_NEAR_CURRENT_DEG = 35;  // single-fix jump tolerance vs current rotation
         const MAP_ROT_SELF_CONSISTENT_DEG = 25; // repeat tolerance: a real turn sustains its
                                               // new course on the NEXT fix, a glitch does not
@@ -255,7 +257,11 @@
                 // accumulated delta crosses the band again (~7cm of resumed motion).
                 const dPanLat = state.visual.lat - _lastPanLat;
                 const dPanLon = state.visual.lon - _lastPanLon;
-                if ((dPanLat * dPanLat + dPanLon * dPanLon) > VISUAL_DEADBAND_SQ) {
+                // 1.17.9: hold still during a zoom gesture. A 60 Hz panTo while
+                // Leaflet is animating/streaming zoom tiles makes the map slide
+                // under the gesture and stalls the fallback frame (the 1.16.10
+                // blank/10s-latency class). Resume 250 ms after the last zoom.
+                if ((dPanLat * dPanLat + dPanLon * dPanLon) > VISUAL_DEADBAND_SQ && !state._zooming) {
                     _PAN_TO_LATLON[0] = state.visual.lat;
                     _PAN_TO_LATLON[1] = state.visual.lon;
                     state.mapObj.panTo(_PAN_TO_LATLON, _PAN_TO_OPTS);
@@ -277,8 +283,11 @@
                     // with no perceptible difference (the user-visible resolution
                     // was already 0.1 deg at the dashboard layer).
                     const overviewNorth = state.mapObj.getZoom() < DRIVE_NORTH_Z;
+                    // 1.17.9: 0.5° gate (was 0.1°). Measured ~48 style writes/s
+                    // on a moving phone; 0.5° is sub-pixel at road zoom and
+                    // cuts the map+2-pane recalc storm ~5×.
                     const cssRotRounded = state.visual.heading !== null
-                        ? Math.round((overviewNorth ? 0 : state.visual.heading) * 10) / 10
+                        ? Math.round((overviewNorth ? 0 : state.visual.heading) * 2) / 2
                         : null;
                     if (cssRotRounded !== null && cssRotRounded !== state.lastCssHeading) {
                         // Single writer: map + popup pane + upright marker pane
@@ -298,7 +307,9 @@
             // updates: north-up map, the arrow must follow the true heading.
             const _arrowFrozen = state.tacticalMode > 0 && !state.isMapLocked;
             if (!_arrowFrozen && state.visual.heading !== null) {
-                const arrowRounded = Math.round(state.visual.heading * 10) / 10;
+                // 1.17.9: same 0.5° gate as the map rotation — the arrow and
+                // map must stay in lockstep, with no 0.1° micro-step wobble.
+                const arrowRounded = Math.round(state.visual.heading * 2) / 2;
                 if (arrowRounded !== state.lastArrowHeading) {
                     DOM.hudMap.style.setProperty('--user-heading', `${arrowRounded}deg`);
                     state.lastArrowHeading = arrowRounded;

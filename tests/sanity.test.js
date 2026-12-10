@@ -716,7 +716,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v47'", "sw.js APP_CACHE v47 — 1.17.8 explicit radar status (consciously revised per §1.6: v46 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v48'", "sw.js APP_CACHE v48 — 1.17.9 measured navigation-fluidity fixes (consciously revised per §1.6: v47 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -871,7 +871,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v47", "sw.js 1.17.8: APP_CACHE v47 — the radar-status shell needs a new cache key or the deployed v46 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v48", "sw.js 1.17.9: APP_CACHE v48 — the fluidity shell needs a new cache key or the deployed v47 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1274,6 +1274,15 @@ assertIncludes(html, "zoomScaleChip: document.getElementById('zoom-scale-chip')"
 assertIncludes(html, "state.mapObj.on('zoom', _showZoomScale);", "1.17.5: chip updates on every zoom event");
 assertIncludes(html, "state.mapObj.on('zoomend', _showZoomScale);", "1.17.5: chip also updates on zoomend (fractional pinch + fitBounds)");
 assertIncludes(html, "_zoomChipTimer: null, _zoomChipText: '',", "1.17.5: chip timer + text cache pre-declared (hidden-class + key-guard)");
+// 1.17.9 — measured navigation feel: 48 style writes/s, arrow wobble, zoom tile storm.
+assertIncludes(html, "const MAP_COG_EMA_ALPHA = 0.35;", "1.17.9: accepted COG is EMA-smoothed at the 1 Hz source");
+assertIncludes(html, "state.mapHeading + hDelta * MAP_COG_EMA_ALPHA", "1.17.9: small accepted fixes no longer jump raw to the map heading");
+assertIncludes(html, "Math.round((overviewNorth ? 0 : state.visual.heading) * 2) / 2", "1.17.9: 0.5° map rotation gate (was 0.1° — ~48 style writes/s measured)");
+assertIncludes(html, "Math.round(state.visual.heading * 2) / 2", "1.17.9: 0.5° arrow gate — map and arrow stay in lockstep");
+assertIncludes(html, "> VISUAL_DEADBAND_SQ && !state._zooming", "1.17.9: follow pan is held during a zoom gesture (no animation/stall fight)");
+assertIncludes(html, "state.mapObj.on('zoomstart', () => {", "1.17.9: zoom burst start sets the gesture flag");
+assertIncludes(html, "}, 250);", "1.17.9: 250 ms resume after the last zoom step");
+assertIncludes(html, "detectRetina: false, keepBuffer: 8", "1.17.9: retina tile storm off (30 requests / 2 zoom steps measured at DPR 3)");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
 // 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
 assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.6: basemap stays keyless OSM standard (the CartoDB swap was rig-rejected: 'API KEY REQUIRED')");

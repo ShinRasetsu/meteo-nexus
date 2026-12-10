@@ -37,6 +37,9 @@
             _recenterTimer: null, _recenterLockTimer: null, _recenterDeadline: null,
             // 1.17.5: zoom-feedback chip timer + text cache (screen-locked scale readout).
             _zoomChipTimer: null, _zoomChipText: '',
+            // 1.17.9: gesture-scoped zoom flag — the 60 Hz follow pan must not
+            // fight a zoom animation while tiles are streaming in.
+            _zooming: false, _zoomResumeTimer: null,
             // 1.14.1: verdict-coord scratch — the coords the CURRENT payload was
             // fetched for; the radar displacement gate compares restored samples
             // against these, not against Date-of-sample (a fresh-but-25km-back

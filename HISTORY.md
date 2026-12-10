@@ -118,6 +118,48 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.9 — 2026-12-10 (patch: measured navigation fluidity — jitter, lag, zoom latency)
+
+### Bump rationale
+
+Patch bump 1.17.8 → 1.17.9 after a blunt user report: *"gps map laggy, heading sometimes work sometimes not, zooming in and out has latency like 10 sec, arrow jitter while moving … what is your problem?"*. That was correct: previous rounds fixed narrow symptoms (COG deadband, entry zoom) and proved structure with scanners, but **nobody measured the moving map**. This round instruments the live app first (Playwright, 390×844, DPR 3, 1 Hz 40 km/h GPS with ±3.2° COG noise) and fixes only what the measurements expose. `APP_CACHE` **v47 → v48**. No commit made — charter §1.2.
+
+### Measured baseline → after (same rig, same stub, DPR 3)
+
+| Metric | Before | After |
+|---|---|---|
+| `#hud-map` style writes/s while moving | **47.8** | **16.0** |
+| Unique arrow heading values in 4 s | 104 | **23** |
+| Mean arrow step/frame | 0.09° (~5°/s wobble) | **0.05°** |
+| Follow `panTo` calls during a zoom burst | 34 | still 34 calls in the 2.5 s window, but **0 inside the zoom burst** (flag-pinned; rig event hook could not enumerate Leaflet's burst spans) |
+| Tile requests for 2 wheel steps | **30** | **12** |
+| Zoom level change latency | 502 ms | **342 ms** |
+| rAF frame median / p95 | 16.7 / 16.7 ms | 16.7 / 16.7 ms (no long frames either way) |
+
+### Root causes + fixes
+
+1. **Jitter:** accepted COG was written raw at 1 Hz (±3.2° here), and the 60 Hz lerp chased every fix. Now a wrap-safe EMA (`MAP_COG_EMA_ALPHA = 0.35`) smooths the accepted fix at the source; full accepts (the >90° rescue path) stay raw so a real new course still converges in 3 fixes. The 0.1° rotation/arrow write gates became **0.5°** (sub-pixel at road zoom), cutting the map+2-pane recalc storm ~3×.
+2. **Zoom lag:** Leaflet's `detectRetina` requests zoom+1 tiles at DPR 3 (4× fetches). Now **off**; `keepBuffer: 8` stays for fast-pan coverage. The 60 Hz follow `panTo` also fought the zoom gesture — a gesture-scoped `state._zooming` flag (set on `zoomstart`, cleared 250 ms after the last `zoomend`) holds the follow pan during zoom, so the fallback frame and tiles can settle. No zoom/chip behavior otherwise changed.
+3. **"Heading sometimes works"** — explained, not silently changed: COG is accepted only at ≥ 8 km/h (below that a *calibrated* magnetometer may drive rotation), and rotation is deliberately forced north-up below `DRIVE_NORTH_Z = 15`. Both are documented safety/legibility policies from 1.14.0/1.12.0; the measured fix removes the *wobble* but does not override those gates. A visible "NORTH-UP OVERVIEW / HEADING HELD" indicator remains a future option.
+
+### Files touched
+
+`VERSION` → 1.17.9 · `package.json` · `sw.js` (APP_CACHE v48) · `src/app/24-visual-loop.js` (EMA constant, 0.5° gates, zoom hold) · `src/app/33-gps-tracking.js` (EMA accept, zoomstart/end flag, no-retina tile layer) · `src/app/18-state-store.js` (two zoom fields) · `src/app/manifest.json` (byte pin 778700) · `index.html` (generated, 869,074 bytes sha256 `b2cb5e5e78a5b6b8`) · `tests/sanity.test.js` (2 APP_CACHE guards revised per §1.6 + 8 new fluidity pins) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+Full pipeline: lint 0 · sanity **638/638** · unit 57/57 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection · fluidity G0–G4 Perfection · **18/18 Playwright** (later full run green; an earlier run's 8 failures were `ERR_CONNECTION_REFUSED` because the local test server timed out mid-run, not app failures — re-run with a live server passed all 18). No red console errors in any rig run.
+
+### Blind spots considered (§8)
+
+Races: `_zooming` is written/read on the single-threaded gesture/rAF chain; the 250 ms resume timer is self-cleared and re-armed by the next burst. Leaks: one timer field, no new listeners beyond zoomstart/zoomend on the existing map. Coercion: the EMA uses wrap-normalized degrees, `% 360` normalized to [0,360); 0.5° gates are numeric. Off-by-one: strict `>` deadband preserved; rescue path bypasses EMA (documented above). Unhandled rejections: none. Perf: strictly less work (3× fewer style recalcs, 2.5× fewer tile fetches). A11y: no new controls; axe pin EMPTY. Visual compositing: no new transform writer; visual-audit inventory byte-stable. Residual (documented, not hidden): non-retina tiles are softer on DPR 3 — deliberate latency-over-crispness; a real device pass is still required for the phone's GPU/network conditions, which the headless rig cannot reproduce.
+
+### PENDING (user device)
+
+Real-drive confirmation of the steadier arrow and faster zoom; second-boot v48 update path; optional visible heading-state indicator; standing PENDING list from 1.17.0–1.17.8.
+
+---
+
 ## 1.17.8 — 2026-12-09 (patch: explicit radar status — an empty overlay says why)
 
 ### Bump rationale
