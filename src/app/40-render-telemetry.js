@@ -190,7 +190,10 @@
                 if (typeof currentAgreement === 'number') {
                     basis.push(`Ensemble ${Math.round(currentAgreement)}% wet${lowConfidence ? ' · thin reporting — LOW CONF' : ' · quorum ok'}`);
                 }
-                updateHTML(DOM.focusVerdictBasis, basis.map(l => `<div class="mb-0.5">${l}</div>`).join(''));
+                // 1.17.13 (security sweep): escape every line. metarNote embeds
+                // the METAR wx string (third-party via the proxy) and this sink
+                // is innerHTML; no line intentionally contains markup.
+                updateHTML(DOM.focusVerdictBasis, basis.map(l => `<div class="mb-0.5">${sanitizeHTML(String(l))}</div>`).join(''));
                 DOM.focusVerdictBasis.classList.toggle('hidden', basis.length === 0);
             }
 

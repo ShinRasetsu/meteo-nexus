@@ -6,7 +6,7 @@
     <title>MeteoNexus | Active Telemetry HUD</title>
 <meta name="description" content="Glanceable multi-model weather verdicts with radar and METAR ground truth, drive-mode navigation, and offline-first PWA telemetry for the road.">
     
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://api.open-meteo.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://gmaps-proxy.strikefreedomnine.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://unpkg.com; script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://marine-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://tilecache.rainviewer.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://gmaps-proxy.strikefreedomnine.workers.dev; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://api.open-meteo.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://gmaps-proxy.strikefreedomnine.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://unpkg.com; script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://marine-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://tilecache.rainviewer.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://gmaps-proxy.strikefreedomnine.workers.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#000000">
     <!-- Modern Web Guidance (dark-mode): declare supported schemes in HTML
@@ -252,6 +252,10 @@ them for instant render on every later boot. -->
         body.night header, body.night footer { filter: brightness(0.7); }
         body.night .text-brand-teal { filter: brightness(0.85); }
         body.night .text-brand-red  { filter: brightness(0.85); }
+        /* 1.17.13 (a11y sweep): the night dim pushes text-gray-400 below AA
+           (≈4.2:1). Lift the secondary labels one step instead of weakening
+           the night-vision dim itself. */
+        body.night .hud-card .text-gray-400 { color: #d1d5db; }
         body.night { background-color: #050505 !important; }
         body.night, body.night .hud-card, body.night header, body.night footer,
         body.night .text-brand-teal, body.night .text-brand-red,
@@ -300,6 +304,11 @@ them for instant render on every later boot. -->
             position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; 
             z-index: 9999 !important; margin: 0 !important; border-radius: 0 !important; max-width: none !important; 
             height: 100vh !important; overflow-y: auto !important; background-color: #000000 !important; 
+            /* 1.17.13 (a11y sweep): notch-safe in fullscreen. env() only (no
+               floor) so desktop/rig layout is byte-identical; on a notched
+               phone the header clears the status bar. */
+            padding-top: env(safe-area-inset-top) !important;
+            padding-bottom: env(safe-area-inset-bottom) !important;
         }
         .section-fullscreen .map-wrapper { height: calc(100vh - 100px) !important; }
         /* U3-PLOT: the chart now lives inside the telemetry focus block, so its
@@ -376,7 +385,11 @@ them for instant render on every later boot. -->
            perform the same toggleFocus('sec-telemetry') the adjacent
            expand button does, so an extended zone cannot mis-fire. */
         #focus-drag-handle { position: relative; cursor: pointer; }
-        #focus-drag-handle::after { content: ''; position: absolute; left: -6px; right: -6px; top: -12px; bottom: -12px; }
+        /* 1.17.13 (a11y sweep): 28px hit band -> 44px floor, zero layout growth. */
+        #focus-drag-handle::after { content: ''; position: absolute; left: -6px; right: -6px; top: -20px; bottom: -20px; }
+        /* 1.17.13: the speed-unit toggle is ~34px tall - extend its hit area to
+           the 44px floor invisibly (no layout or paint change). */
+        #ui-tape-spd-box::after { content: ''; position: absolute; left: -2px; right: -2px; top: -5px; bottom: -5px; }
         /* U2-FOCUS: density-by-mode. Diagnostic rows (node strip, model table,
            spread/regime line) exist only for the fullscreen readout — hidden in
            the driving glance, revealed by the existing focus class. Zero JS. */
@@ -763,7 +776,10 @@ grid inside #sec-telemetry, not the page landmark. -->
                  far am I zoomed?". This chip is a SCREEN-LOCKED sibling of
                  #hud-map (a child would inherit the rotation). It appears on
                  every zoom event, holds 3.5 s, then hides. -->
-            <div id="zoom-scale-chip" aria-live="polite" aria-atomic="true" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[1000] hidden pointer-events-none overlay-safe">
+            <!-- 1.17.13: NOT a live region (a11y sweep finding) - it rewrote text at
+                 0.1-zoom resolution on every pinch/wheel step, flooding screen
+                 readers. It stays on-demand readable while visible. -->
+            <div id="zoom-scale-chip" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[1000] hidden pointer-events-none overlay-safe">
                 <div class="bg-surface-900/90 border border-brand-teal/50 rounded-lg px-2 py-1 shadow-lg backdrop-blur-md font-mono text-[10px] md:text-xs font-bold tracking-widest text-brand-teal">
                     <span id="zoom-scale-text">Z18 · -- M</span>
                 </div>
@@ -1053,8 +1069,9 @@ grid inside #sec-telemetry, not the page landmark. -->
     <div id="custom-modal" role="dialog" aria-modal="true" aria-labelledby="purge-modal-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
         <div class="bg-surface-900 border-4 border-brand-red rounded-2xl p-6 max-w-sm w-full shadow-[0_0_30px_rgba(239,68,68,0.3)]">
             <h2 id="purge-modal-title" class="text-xl font-black text-brand-red uppercase tracking-widest mb-2"><i class="fa-solid fa-triangle-exclamation"></i> Critical Warning</h2>
-            <p id="purge-confirm-text" class="text-gray-300 font-mono text-sm mb-6">This will completely wipe current session configurations, clear all cached data, and restart the system. Proceed?</p>
-            <p id="purge-gps-hint" class="hidden"></p>
+            <!-- 1.17.13: role=status so the up-to-12s purge narration reaches screen readers (the buttons disable, focus drops, and nothing was announced before). -->
+            <p id="purge-confirm-text" role="status" aria-live="polite" class="text-gray-300 font-mono text-sm mb-6">This will completely wipe current session configurations, clear all cached data, and restart the system. Proceed?</p>
+            <p id="purge-gps-hint" role="status" aria-live="polite" class="hidden"></p>
             <div class="flex flex-col sm:flex-row gap-3 sm:justify-end">
                 <button id="purge-cancel-btn" onclick="closeModal('custom-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Cancel</button>
                 <button id="purge-confirm-btn" onclick="executePurge()" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-brand-red text-white font-black rounded-lg transition-all uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(239,68,68,0.5)]">Purge All</button>
@@ -1079,7 +1096,7 @@ grid inside #sec-telemetry, not the page landmark. -->
             <div class="relative w-full h-48 bg-black/40 rounded-xl border-2 border-surface-700 overflow-hidden">
                 <canvas id="magcal-canvas" class="absolute inset-0 w-full h-full"></canvas>
                 <div id="magcal-status" class="absolute top-2 left-2 right-2 flex justify-between items-center gap-2 pointer-events-none">
-                    <span id="magcal-status-text" class="text-[10px] font-mono font-black uppercase tracking-widest text-brand-purple bg-black/60 px-2 py-1 rounded min-w-0 truncate">READY</span>
+                    <span id="magcal-status-text" role="status" aria-live="polite" class="text-[10px] font-mono font-black uppercase tracking-widest text-brand-purple bg-black/60 px-2 py-1 rounded min-w-0 truncate">READY</span>
                     <span id="magcal-count" class="text-[10px] font-mono font-black uppercase tracking-widest text-gray-400 bg-black/60 px-2 py-1 rounded shrink-0">0 samples</span>
                 </div>
             </div>
@@ -1295,6 +1312,8 @@ grid inside #sec-telemetry, not the page landmark. -->
         function syncRadarLegend() {
             const el = document.getElementById('radar-legend');
             if (!el) return;
+            // 1.17.13 (a11y sweep): single funnel for the toggle's exposed state.
+            if (DOM.radarOverlayBtn) DOM.radarOverlayBtn.setAttribute('aria-pressed', String(!!state.radarOverlayOn));
             el.classList.toggle('hidden', !state.radarOverlayOn);
             if (state.radarOverlayOn) { buildRadarLegend(); syncRadarStatus(); }
         }
@@ -3647,7 +3666,13 @@ let delta = heading - state.lastHeading;
                 // map must stay in lockstep, with no 0.1° micro-step wobble.
                 const arrowRounded = Math.round(state.visual.heading * 2) / 2;
                 if (arrowRounded !== state.lastArrowHeading) {
-                    DOM.hudMap.style.setProperty('--user-heading', `${arrowRounded}deg`);
+                    // 1.17.13 (perf sweep): write on the MARKER element, not
+                    // #hud-map. The sole consumer is the 32px arrow inside the
+                    // marker; setting it on the map root invalidated style for
+                    // the whole subtree (~360 retained tiles + every marker)
+                    // on each step. Fallback keeps boot-time behavior.
+                    const _arrowHost = state.userMarker && state.userMarker.getElement ? state.userMarker.getElement() : null;
+                    (_arrowHost || DOM.hudMap).style.setProperty('--user-heading', `${arrowRounded}deg`);
                     state.lastArrowHeading = arrowRounded;
                 }
             }
@@ -4002,7 +4027,7 @@ let delta = heading - state.lastHeading;
                     DOM.liveCompassIcon.style.transform = `rotate(${_cmpR}deg)`;
                     state._lastCmpRot = _cmpR;
                 }
-                const aeroHeadingInt = Math.round(aeroHeading) % 360;
+                const aeroHeadingInt = ((Math.round(aeroHeading) % 360) + 360) % 360; // 1.17.13: never "0-80"
                 if (aeroHeadingInt !== state._lastHeadText) {
                     updateText(DOM.liveHeadingDeg, aeroHeadingInt.toString().padStart(3, '0') + '°');
                     updateText(DOM.liveHeadingTxt, getWindDirection(aeroHeading));
@@ -4016,7 +4041,7 @@ let delta = heading - state.lastHeading;
                     DOM.liveCompassIcon.style.transform = `rotate(${_visR}deg)`;
                     state._lastCmpRot = _visR;
                 }
-                const visHeadingInt = Math.round(state.visual.heading) % 360;
+                const visHeadingInt = ((Math.round(state.visual.heading) % 360) + 360) % 360; // 1.17.13: accumulator is unbounded
                 if (visHeadingInt !== state._lastHeadText) {
                     updateText(DOM.liveHeadingDeg, visHeadingInt.toString().padStart(3, '0') + '°');
                     updateText(DOM.liveHeadingTxt, getWindDirection(state.visual.heading));
@@ -4160,8 +4185,13 @@ let delta = heading - state.lastHeading;
             if (document.visibilityState === 'visible' && wakeLock === null) {
                 requestWakeLock();
             } else if (document.visibilityState === 'hidden' && wakeLock !== null) {
-                try { await wakeLock.release(); } catch (e) { /* browser already released */ }
+                // 1.17.13 (lifecycle sweep): null the field BEFORE awaiting.
+                // A quick hide→show used to see wakeLock non-null in the visible
+                // branch (so it requested nothing) and then the await's
+                // continuation nulled it - leaving no lock while visible.
+                const l = wakeLock;
                 wakeLock = null;
+                try { await l.release(); } catch (e) { /* browser already released */ }
             }
         });
         document.addEventListener('pagehide', async () => {
@@ -4375,7 +4405,14 @@ let delta = heading - state.lastHeading;
             const statusEl = magCalState._statusEl;
             if (statusEl) {
                 const span = statusEl.querySelector('span');
-                if (span) span.textContent = magCalState.capturing ? 'CAPTURING...' : (magCalState.quality >= 0.8 ? 'READY' : 'NEEDS CAL');
+                // 1.17.13 (a11y sweep): the status span is a live region now -
+                // write only on change (this runs at the capped draw cadence,
+                // and a same-text textContent assignment still mutates the node).
+                const statusTxt = magCalState.capturing ? 'CAPTURING...' : (magCalState.quality >= 0.8 ? 'READY' : 'NEEDS CAL');
+                if (span && magCalState._lastStatusTxt !== statusTxt) {
+                    magCalState._lastStatusTxt = statusTxt;
+                    span.textContent = statusTxt;
+                }
             }
             const goBtn = magCalState._goBtnEl;
             if (goBtn) {
@@ -5766,6 +5803,8 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 // (pre-existing, masked by the old chip's feedback).
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
                 updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
+                DOM.tacticalBtn.setAttribute('aria-pressed', 'true');
+                DOM.tacticalBtn.setAttribute('aria-label', 'Drive Mode active. Switch to Map Mode');
                 const seedRot = (state.mapObj.getZoom() < DRIVE_NORTH_Z || state.visual.heading === null)
                     ? 0
                     : Math.round(state.visual.heading * 2) / 2;
@@ -5838,6 +5877,9 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 const targetZoom = DRIVE_ENTRY_ZOOM;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
                 updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
+                // 1.17.13 (a11y sweep): expose mode state + the action's name.
+                DOM.tacticalBtn.setAttribute('aria-pressed', 'true');
+                DOM.tacticalBtn.setAttribute('aria-label', 'Drive Mode active. Switch to Map Mode');
                 if (state.visual.lat !== null) {
                     state.mapObj.setView([state.visual.lat, state.visual.lon], targetZoom, { animate: false });
                     state.lastSetViewLat = state.visual.lat; state.lastSetViewLon = state.visual.lon; state._lastSetViewTS = performance.now();
@@ -5878,6 +5920,8 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.lastCssHeading = null;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-map text-lg md:text-xl"></i>`);
                 updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-brand-purple text-brand-purple w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-all font-mono");
+                DOM.tacticalBtn.setAttribute('aria-pressed', 'false');
+                DOM.tacticalBtn.setAttribute('aria-label', 'Map Mode active. Switch to Drive Mode');
                 if (state.currentRouteCoords && state.currentRouteCoords.length > 0) {
                     const bounds = L.latLngBounds(state.currentRouteCoords);
                     state.mapObj.fitBounds(bounds, { padding: [50, 50], animate: true });
@@ -5969,7 +6013,10 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                     if (DOM.zoomScaleChip) DOM.zoomScaleChip.classList.add('hidden');
                 }, 3500);
             };
-            state.mapObj.on('zoom', _showZoomScale);
+            // 1.17.13 (perf sweep): zoomend only. Both events carried the same
+            // level per step, so every pinch step ran the projections twice.
+            // The chip is visual feedback (no live region since 1.17.13) and
+            // updates when the gesture settles.
             state.mapObj.on('zoomend', _showZoomScale);
             // 1.17.3: EVERY initMap caller must enter Drive Mode. The async
             // paths (watch first fix, boot one-shots, processNodes rescue) used
@@ -6197,6 +6244,8 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 }
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-location-crosshairs text-xl md:text-2xl opacity-70 hover:opacity-100 transition-opacity"></i>`);
                 updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-surface-600 text-gray-400 w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center transition-all font-mono");
+                DOM.tacticalBtn.setAttribute('aria-pressed', 'false');
+                DOM.tacticalBtn.setAttribute('aria-label', 'Map unlocked. Re-lock to Drive Mode');
             });
             state.mapObj.on('dragend', () => {
                 // 1.17.7: silent recenter starts its quiet window when the
@@ -6325,8 +6374,13 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                     return L.marker(wp.latLng, { pane: 'uprightPane', icon: L.divIcon({ className: 'bg-brand-red border-2 border-white rounded-full w-5 h-5 shadow-[0_0_15px_rgba(239,68,68,0.8)] animate-pulse', iconSize: [20, 20] }) });
                 }
             }).addTo(state.mapObj);
-            state.routeCtrl.on('routesfound', (e) => { updateRouteStatus(e); });
-            state.routeCtrl.on('routingerror', (e) => handleRouteError(e));
+            // 1.17.13 (lifecycle sweep): identity-guard the callbacks. LRM never
+            // aborts an in-flight router request on removeControl, so a CLEAR or
+            // a new destination mid-route could let the OLD control's late
+            // routesfound resurrect the cleared route (totals, markers, intel).
+            const _ctrl = state.routeCtrl;
+            _ctrl.on('routesfound', (e) => { if (state.routeCtrl === _ctrl) updateRouteStatus(e); });
+            _ctrl.on('routingerror', (e) => { if (state.routeCtrl === _ctrl) handleRouteError(e); });
         }
 
         function updateInterceptMarkersPool(waypoints) {
@@ -6759,6 +6813,10 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                                 void fetchRouteIntelligence(state._lastRoute, state.intelFetchAbortController.signal).catch(e => console.debug('intel refresh failed:', e && e.message));
                             }
                         }
+                        // 1.17.13 (perf sweep): stop the chain when the route is
+                        // gone instead of waking once a minute forever;
+                        // updateRouteStatus re-arms it on the next route.
+                        if (!state._lastRoute) { state._intelLoopStarted = false; return; }
                         _intelTick();
                     }, 60000);
                 };
@@ -6846,6 +6904,11 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 // via the sig gate inside. Renders into the timeline header.
                 await fetchRouteElevation();
             }
+            // 1.17.13 (lifecycle sweep): a superseded pass must stop HERE.
+            // The old check sat after updateInterceptMarkersPool, so an
+            // aborted route could still hide every intercept marker (or
+            // re-apply its lookahead to the NEW route's node list).
+            if (signal && signal.aborted) return;
 
             let unpassedNodes = [];
             if (state.routeNodes && state.autoCoords) {
@@ -6986,9 +7049,12 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                         (m0t ? m0t[0] + '|' + m0t[m0t.length - 1] : '') + '|' +
                         (m0p ? m0p[0] + '|' + m0p[m0p.length - 1] : '');
                     const prevSig = _lastIntelWriteSig && _lastIntelWriteSig.key === routeIntelCacheKey ? _lastIntelWriteSig.sig : null;
-                    if (intelSig !== prevSig) {
-                        _lastIntelWriteSig = { key: routeIntelCacheKey, sig: intelSig };
-                        if (!state._purging) localforage.setItem(routeIntelCacheKey, { waypoints, baseData, modelData, timestamp: Date.now() })
+                    if (intelSig !== prevSig && !state._purging) {
+                        // 1.17.13 (lifecycle sweep): stamp only AFTER the write
+                        // succeeds — a quota failure used to mark the sig as
+                        // persisted, suppressing every retry for the session.
+                        localforage.setItem(routeIntelCacheKey, { waypoints, baseData, modelData, timestamp: Date.now() })
+                            .then(() => { _lastIntelWriteSig = { key: routeIntelCacheKey, sig: intelSig }; })
                             .catch(e => console.warn('Route intel cache write failed:', e));
                     }
                 }
@@ -7678,6 +7744,9 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
 
         window.toggleAudio = function() {
             state.audioEnabled = !state.audioEnabled;
+            // 1.17.13 (a11y sweep): stateful toggle exposes its state. On a
+            // 390px phone the SONAR text is hidden, so icon+color was the only cue.
+            if (DOM.audio.btn) DOM.audio.btn.setAttribute('aria-pressed', String(state.audioEnabled));
             const ctx = getAudioContext();
             if (state.audioEnabled) {
                 updateClass(DOM.audio.btn, 'flex items-center gap-3 px-4 py-2 md:px-6 md:py-3 rounded-xl border-4 border-brand-red bg-brand-red/20 text-brand-red text-sm md:text-base font-bold tracking-widest transition-all');
@@ -8882,7 +8951,10 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 if (typeof currentAgreement === 'number') {
                     basis.push(`Ensemble ${Math.round(currentAgreement)}% wet${lowConfidence ? ' · thin reporting — LOW CONF' : ' · quorum ok'}`);
                 }
-                updateHTML(DOM.focusVerdictBasis, basis.map(l => `<div class="mb-0.5">${l}</div>`).join(''));
+                // 1.17.13 (security sweep): escape every line. metarNote embeds
+                // the METAR wx string (third-party via the proxy) and this sink
+                // is innerHTML; no line intentionally contains markup.
+                updateHTML(DOM.focusVerdictBasis, basis.map(l => `<div class="mb-0.5">${sanitizeHTML(String(l))}</div>`).join(''));
                 DOM.focusVerdictBasis.classList.toggle('hidden', basis.length === 0);
             }
 
@@ -10398,7 +10470,13 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 // strict `isExact` filter for the REQUESTED variant (reqOsmTag);
                 // switching variant within the 1h TTL used to silently serve
                 // the previous variant's list.
-                const cacheKey = `fuel_route_all_${conf.brand}_${conf.variant || ''}_${sampled[0].lat.toFixed(2)}_${sampled[0].lon.toFixed(2)}_${sampled[sampled.length - 1].lat.toFixed(2)}_${sampled[sampled.length - 1].lon.toFixed(2)}`;
+                // 1.17.13 (lifecycle sweep): endpoints alone collided for any two
+                // roads inside the same ~1.1 km cell (a pitstop detour kept the
+                // same first/last sample and served the pre-detour list for the
+                // whole TTL). Midpoint + node count make the key route-specific
+                // (the route_intel_ precedent).
+                const _midSample = sampled[Math.floor(sampled.length / 2)];
+                const cacheKey = `fuel_route_all_${conf.brand}_${conf.variant || ''}_${sampled[0].lat.toFixed(2)}_${sampled[0].lon.toFixed(2)}_${_midSample.lat.toFixed(3)}_${_midSample.lon.toFixed(3)}_${sampled[sampled.length - 1].lat.toFixed(2)}_${sampled[sampled.length - 1].lon.toFixed(2)}_${sampled.length}`;
                 try { const cached = await localforage.getItem(cacheKey); if (cached && (Date.now() - cached.timestamp < 3600000)) return cached.data; } catch(e) { console.debug('fuel findAllAlong cache read failed (intentional silencer):', e && e.message); }
                 let queryParts = [];
                 sampled.forEach(node => {
@@ -10457,7 +10535,9 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                     }
                 }
                 // Fallback to Overpass
-                const cacheKey = `fuel_nearest_all_${conf.brand}_${conf.variant || ''}_${lat.toFixed(2)}_${lon.toFixed(2)}`;
+                // 1.17.13: 3-decimal (~110 m) precision - 2 decimals made any two stops
+                // within ~1.1 km share a 24 h cache entry.
+                const cacheKey = `fuel_nearest_all_${conf.brand}_${conf.variant || ''}_${lat.toFixed(3)}_${lon.toFixed(3)}`;
                 try { const cached = await localforage.getItem(cacheKey); if (cached && (Date.now() - cached.timestamp < 86400000)) return cached.data; } catch(e) { console.debug('fuel findAllNearest cache read failed (intentional silencer):', e && e.message); }
                 const query = `[out:json][timeout:15];(node["amenity"="fuel"]["brand"~"${conf.brand}",i](around:20000,${lat},${lon});way["amenity"="fuel"]["brand"~"${conf.brand}",i](around:20000,${lat},${lon}););out center;`;
                 const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
@@ -10492,7 +10572,19 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 if (!state.mapObj) return;
                 // 2026-12-05: one cached module import so the popup can use the
                 // SAME open-now engine the filter used — no badge/filter drift.
-                const mod = await getFuelStationsModule();
+                // 1.17.13 (lifecycle sweep): the import can reject (offline /
+                // corrupt SW copy). The click listener is fire-and-forget, so
+                // the rejection was unhandled AND the button silently did
+                // nothing. Paint an honest error instead (renderOfflineBrandList
+                // precedent).
+                let mod;
+                try { mod = await getFuelStationsModule(); }
+                catch (err) {
+                    console.error('Fuel stations module failed to load:', err);
+                    updateHTML(DOM.statusEl, `<i class="fa-solid fa-triangle-exclamation mr-2"></i> STATION MODULE UNAVAILABLE — RECONNECT AND RETRY`);
+                    updateClass(DOM.statusEl, "text-xs md:text-sm font-bold text-brand-red uppercase tracking-widest bg-brand-red/10 px-2 py-1 md:px-3 md:py-1.5 rounded-lg border-2 border-brand-red/50 whitespace-nowrap");
+                    return;
+                }
                 // FIX: double-tap / route-swap race — two overlapping searches
                 // interleaved marker pushes (tap 2 clears, tap 1 resolves late
                 // and pushes stale-config results over tap 2's). Generation
@@ -11237,6 +11329,11 @@ const _doReload = () => { if (!_done) { _done = true; setTimeout(() => window.lo
             if (perms.every(p => p.state !== 'denied')) {
                 const sensor = new AbsoluteOrientationSensor({ frequency: 60 });
                 sensor.addEventListener('reading', () => {
+                    // 1.17.13 (perf sweep): deviceHeading is only consumed when
+                    // BOTH liveMagHeading and fusedHeading are null (boot race).
+                    // Stop the 60 Hz fused hardware stream once either exists -
+                    // it previously ran for the whole session on battery.
+                    if (st.liveMagHeading !== null || st.fusedHeading !== null) { sensor.stop(); return; }
                     st.quaternionActive = true;
                     const q = sensor.quaternion;
                     const vx = -2 * (q[0] * q[2] + q[3] * q[1]);
@@ -11376,7 +11473,11 @@ const _doReload = () => { if (!_done) { _done = true; setTimeout(() => window.lo
                         <div id="ui-tape-spd-strip" class="tape-strip"></div>
                         <div class="tape-caret-right"></div>
                     </div>
-                    <div id="ui-tape-spd-box" title="Toggle km/h · knots" style="width:56px;background:rgba(0,0,0,0.85);border:1px solid #3b82f6;border-radius:6px;text-align:center;padding:3px 0;cursor:pointer;pointer-events:auto">
+                    <!-- 1.17.13 (a11y sweep): real button semantics - it was a click-only div. -->
+                    <!-- 1.17.13 (a11y sweep): real button semantics - it was a click-only div.
+                         No aria-label: the accessible name is the visible speed+unit text
+                         (WCAG 2.5.3 label-in-name); title carries the hint. -->
+                    <div id="ui-tape-spd-box" role="button" tabindex="0" title="Toggle km/h · knots" style="position:relative;width:56px;background:rgba(0,0,0,0.85);border:1px solid #3b82f6;border-radius:6px;text-align:center;padding:3px 0;cursor:pointer;pointer-events:auto">
                         <div id="ui-tape-spd-num" class="font-mono text-base font-black text-brand-blue" style="line-height:1.1">---</div>
                         <div id="ui-tape-spd-unit" class="font-mono font-bold text-gray-400" style="font-size:8px;letter-spacing:0.1em">KM/H</div>
                     </div>
@@ -11549,14 +11650,21 @@ const _doReload = () => { if (!_done) { _done = true; setTimeout(() => window.lo
             };
             paintUnitCaptions();
             const spdBox = radarCard?.querySelector('#ui-tape-spd-box');
-            if (spdBox) spdBox.addEventListener('click', async () => {
+            const _toggleUnits = async () => {
                 const nxt = (window.__METEO_CORE_STATE.units === 'kt') ? 'kmh' : 'kt';
                 window.__METEO_CORE_STATE.units = nxt;
                 try { await localforage.setItem('aero_units', nxt); }
                 catch (e) { console.debug('[aero] units persist failed:', e && e.message); }
                 paintUnitCaptions();
                 buildSpdTape();
-            });
+            };
+            if (spdBox) {
+                spdBox.addEventListener('click', _toggleUnits);
+                // 1.17.13: keyboard path for the unit toggle (was click-only).
+                spdBox.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _toggleUnits(); }
+                });
+            }
             localforage.getItem('aero_units').then(v => {
                 if (v !== 'kt' && v !== 'kmh') return;
                 window.__METEO_CORE_STATE.units = v;
@@ -11604,6 +11712,9 @@ const _doReload = () => { if (!_done) { _done = true; setTimeout(() => window.lo
                         fitAeroDial();
                         measureTapes();
                         expandBtn.innerHTML = '<i class="fa-solid fa-compress text-base"></i>';
+                        // 1.17.13 (a11y sweep): expose the state, not just the glyph.
+                        expandBtn.setAttribute('aria-expanded', 'true');
+                        expandBtn.setAttribute('aria-label', 'Collapse Aero HUD');
                         document.body.classList.add('overflow-hidden');
                     } else {
                         radarCard.classList.remove('fixed', 'inset-0', 'z-[9999]', 'h-[100dvh]', 'rounded-none', 'bg-surface-900/95', 'backdrop-blur-md');
@@ -11612,6 +11723,8 @@ const _doReload = () => { if (!_done) { _done = true; setTimeout(() => window.lo
                         dialScaler.style.marginTop = '';
                         dialScaler.style.marginBottom = '';
                         expandBtn.innerHTML = '<i class="fa-solid fa-expand text-base"></i>';
+                        expandBtn.setAttribute('aria-expanded', 'false');
+                        expandBtn.setAttribute('aria-label', 'Expand Aero HUD');
                         document.body.classList.remove('overflow-hidden');
                     }
                 });

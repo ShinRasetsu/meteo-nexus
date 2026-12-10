@@ -319,7 +319,13 @@
                 // map must stay in lockstep, with no 0.1° micro-step wobble.
                 const arrowRounded = Math.round(state.visual.heading * 2) / 2;
                 if (arrowRounded !== state.lastArrowHeading) {
-                    DOM.hudMap.style.setProperty('--user-heading', `${arrowRounded}deg`);
+                    // 1.17.13 (perf sweep): write on the MARKER element, not
+                    // #hud-map. The sole consumer is the 32px arrow inside the
+                    // marker; setting it on the map root invalidated style for
+                    // the whole subtree (~360 retained tiles + every marker)
+                    // on each step. Fallback keeps boot-time behavior.
+                    const _arrowHost = state.userMarker && state.userMarker.getElement ? state.userMarker.getElement() : null;
+                    (_arrowHost || DOM.hudMap).style.setProperty('--user-heading', `${arrowRounded}deg`);
                     state.lastArrowHeading = arrowRounded;
                 }
             }
@@ -674,7 +680,7 @@
                     DOM.liveCompassIcon.style.transform = `rotate(${_cmpR}deg)`;
                     state._lastCmpRot = _cmpR;
                 }
-                const aeroHeadingInt = Math.round(aeroHeading) % 360;
+                const aeroHeadingInt = ((Math.round(aeroHeading) % 360) + 360) % 360; // 1.17.13: never "0-80"
                 if (aeroHeadingInt !== state._lastHeadText) {
                     updateText(DOM.liveHeadingDeg, aeroHeadingInt.toString().padStart(3, '0') + '°');
                     updateText(DOM.liveHeadingTxt, getWindDirection(aeroHeading));
@@ -688,7 +694,7 @@
                     DOM.liveCompassIcon.style.transform = `rotate(${_visR}deg)`;
                     state._lastCmpRot = _visR;
                 }
-                const visHeadingInt = Math.round(state.visual.heading) % 360;
+                const visHeadingInt = ((Math.round(state.visual.heading) % 360) + 360) % 360; // 1.17.13: accumulator is unbounded
                 if (visHeadingInt !== state._lastHeadText) {
                     updateText(DOM.liveHeadingDeg, visHeadingInt.toString().padStart(3, '0') + '°');
                     updateText(DOM.liveHeadingTxt, getWindDirection(state.visual.heading));

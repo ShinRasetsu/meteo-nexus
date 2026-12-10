@@ -3,7 +3,7 @@
 // the old shell indefinitely — no index.html change alone ever reaches an
 // installed client. MAP/API/CDN names stay fixed so tiles + telemetry
 // survive version bumps (activate purges only unknown names).
-const APP_CACHE = 'meteonexus-app-v51';
+const APP_CACHE = 'meteonexus-app-v52';
 const API_CACHE = 'meteonexus-api-cache-v2';
 const MAP_CACHE = 'meteonexus-map-cache';
 const CDN_CACHE = 'meteonexus-cdn-cache-v1';
@@ -348,12 +348,14 @@ self.addEventListener('fetch', (e) => {
         // Response.clone() on already-cached tiles.
         if (url.hostname.includes('tile.openstreetmap.org')) {
             e.respondWith((async () => {
-                const cached = await caches.match(e.request);
+                // 1.17.13 (perf sweep): tiles live ONLY in MAP_CACHE - probe it
+                // directly instead of scanning all four caches per request.
+                const cache = await caches.open(MAP_CACHE);
+                const cached = await cache.match(e.request);
                 if (cached) return cached;
                 try {
                     const netRes = await fetch(e.request);
                     if (netRes.ok) {
-                        const cache = await caches.open(MAP_CACHE);
                         const hit = await cache.match(e.request);
                         if (!hit) await putTileInCache(cache, e.request, netRes);
                     }
@@ -429,10 +431,16 @@ self.addEventListener('fetch', (e) => {
             e.respondWith((async () => {
                 const cache = await caches.open(APP_CACHE);
                 const cached = await cache.match('./index.html');
+                // 1.17.13 (security sweep): only the APP document may refresh the
+                // shell cache. Any other same-origin HTML navigation (e.g. a
+                // tracked reference snapshot opened in an iframe) used to
+                // overwrite ./index.html with that page.
+                const _navPath = new URL(e.request.url).pathname;
+                const _isAppDoc = _navPath === '/' || _navPath === '/index.html' || _navPath === '/index';
                 if (cached) {
                     // Background refresh — never blocks the response; failures are
                     // swallowed (offline boots fall through to the cached shell).
-                    fetch(e.request).then(async (response) => {
+                    if (_isAppDoc) fetch(e.request).then(async (response) => {
                         if (response && response.status === 200 &&
                             (response.headers.get('content-type') || '').includes('text/html')) {
                             await cache.put('./index.html', response.clone());
@@ -446,7 +454,7 @@ self.addEventListener('fetch', (e) => {
                 // fetch serves AND seeds the cache.
                 try {
                     const response = await fetch(e.request);
-                    if (response && response.status === 200 &&
+                    if (_isAppDoc && response && response.status === 200 &&
                         (response.headers.get('content-type') || '').includes('text/html')) {
                         await cache.put('./index.html', response.clone());
                     }

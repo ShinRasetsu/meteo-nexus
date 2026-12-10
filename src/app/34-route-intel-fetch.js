@@ -72,6 +72,11 @@
                 // via the sig gate inside. Renders into the timeline header.
                 await fetchRouteElevation();
             }
+            // 1.17.13 (lifecycle sweep): a superseded pass must stop HERE.
+            // The old check sat after updateInterceptMarkersPool, so an
+            // aborted route could still hide every intercept marker (or
+            // re-apply its lookahead to the NEW route's node list).
+            if (signal && signal.aborted) return;
 
             let unpassedNodes = [];
             if (state.routeNodes && state.autoCoords) {
@@ -212,9 +217,12 @@
                         (m0t ? m0t[0] + '|' + m0t[m0t.length - 1] : '') + '|' +
                         (m0p ? m0p[0] + '|' + m0p[m0p.length - 1] : '');
                     const prevSig = _lastIntelWriteSig && _lastIntelWriteSig.key === routeIntelCacheKey ? _lastIntelWriteSig.sig : null;
-                    if (intelSig !== prevSig) {
-                        _lastIntelWriteSig = { key: routeIntelCacheKey, sig: intelSig };
-                        if (!state._purging) localforage.setItem(routeIntelCacheKey, { waypoints, baseData, modelData, timestamp: Date.now() })
+                    if (intelSig !== prevSig && !state._purging) {
+                        // 1.17.13 (lifecycle sweep): stamp only AFTER the write
+                        // succeeds — a quota failure used to mark the sig as
+                        // persisted, suppressing every retry for the session.
+                        localforage.setItem(routeIntelCacheKey, { waypoints, baseData, modelData, timestamp: Date.now() })
+                            .then(() => { _lastIntelWriteSig = { key: routeIntelCacheKey, sig: intelSig }; })
                             .catch(e => console.warn('Route intel cache write failed:', e));
                     }
                 }

@@ -206,6 +206,9 @@
 
         window.toggleAudio = function() {
             state.audioEnabled = !state.audioEnabled;
+            // 1.17.13 (a11y sweep): stateful toggle exposes its state. On a
+            // 390px phone the SONAR text is hidden, so icon+color was the only cue.
+            if (DOM.audio.btn) DOM.audio.btn.setAttribute('aria-pressed', String(state.audioEnabled));
             const ctx = getAudioContext();
             if (state.audioEnabled) {
                 updateClass(DOM.audio.btn, 'flex items-center gap-3 px-4 py-2 md:px-6 md:py-3 rounded-xl border-4 border-brand-red bg-brand-red/20 text-brand-red text-sm md:text-base font-bold tracking-widest transition-all');

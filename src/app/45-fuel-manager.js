@@ -94,7 +94,13 @@
                 // strict `isExact` filter for the REQUESTED variant (reqOsmTag);
                 // switching variant within the 1h TTL used to silently serve
                 // the previous variant's list.
-                const cacheKey = `fuel_route_all_${conf.brand}_${conf.variant || ''}_${sampled[0].lat.toFixed(2)}_${sampled[0].lon.toFixed(2)}_${sampled[sampled.length - 1].lat.toFixed(2)}_${sampled[sampled.length - 1].lon.toFixed(2)}`;
+                // 1.17.13 (lifecycle sweep): endpoints alone collided for any two
+                // roads inside the same ~1.1 km cell (a pitstop detour kept the
+                // same first/last sample and served the pre-detour list for the
+                // whole TTL). Midpoint + node count make the key route-specific
+                // (the route_intel_ precedent).
+                const _midSample = sampled[Math.floor(sampled.length / 2)];
+                const cacheKey = `fuel_route_all_${conf.brand}_${conf.variant || ''}_${sampled[0].lat.toFixed(2)}_${sampled[0].lon.toFixed(2)}_${_midSample.lat.toFixed(3)}_${_midSample.lon.toFixed(3)}_${sampled[sampled.length - 1].lat.toFixed(2)}_${sampled[sampled.length - 1].lon.toFixed(2)}_${sampled.length}`;
                 try { const cached = await localforage.getItem(cacheKey); if (cached && (Date.now() - cached.timestamp < 3600000)) return cached.data; } catch(e) { console.debug('fuel findAllAlong cache read failed (intentional silencer):', e && e.message); }
                 let queryParts = [];
                 sampled.forEach(node => {
@@ -153,7 +159,9 @@
                     }
                 }
                 // Fallback to Overpass
-                const cacheKey = `fuel_nearest_all_${conf.brand}_${conf.variant || ''}_${lat.toFixed(2)}_${lon.toFixed(2)}`;
+                // 1.17.13: 3-decimal (~110 m) precision - 2 decimals made any two stops
+                // within ~1.1 km share a 24 h cache entry.
+                const cacheKey = `fuel_nearest_all_${conf.brand}_${conf.variant || ''}_${lat.toFixed(3)}_${lon.toFixed(3)}`;
                 try { const cached = await localforage.getItem(cacheKey); if (cached && (Date.now() - cached.timestamp < 86400000)) return cached.data; } catch(e) { console.debug('fuel findAllNearest cache read failed (intentional silencer):', e && e.message); }
                 const query = `[out:json][timeout:15];(node["amenity"="fuel"]["brand"~"${conf.brand}",i](around:20000,${lat},${lon});way["amenity"="fuel"]["brand"~"${conf.brand}",i](around:20000,${lat},${lon}););out center;`;
                 const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
@@ -188,7 +196,19 @@
                 if (!state.mapObj) return;
                 // 2026-12-05: one cached module import so the popup can use the
                 // SAME open-now engine the filter used — no badge/filter drift.
-                const mod = await getFuelStationsModule();
+                // 1.17.13 (lifecycle sweep): the import can reject (offline /
+                // corrupt SW copy). The click listener is fire-and-forget, so
+                // the rejection was unhandled AND the button silently did
+                // nothing. Paint an honest error instead (renderOfflineBrandList
+                // precedent).
+                let mod;
+                try { mod = await getFuelStationsModule(); }
+                catch (err) {
+                    console.error('Fuel stations module failed to load:', err);
+                    updateHTML(DOM.statusEl, `<i class="fa-solid fa-triangle-exclamation mr-2"></i> STATION MODULE UNAVAILABLE — RECONNECT AND RETRY`);
+                    updateClass(DOM.statusEl, "text-xs md:text-sm font-bold text-brand-red uppercase tracking-widest bg-brand-red/10 px-2 py-1 md:px-3 md:py-1.5 rounded-lg border-2 border-brand-red/50 whitespace-nowrap");
+                    return;
+                }
                 // FIX: double-tap / route-swap race — two overlapping searches
                 // interleaved marker pushes (tap 2 clears, tap 1 resolves late
                 // and pushes stale-config results over tap 2's). Generation

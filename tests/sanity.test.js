@@ -716,7 +716,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v51'", "sw.js APP_CACHE v51 — 1.17.12 full-project audit fixes (consciously revised per §1.6: v50 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v52'", "sw.js APP_CACHE v52 — 1.17.13 a11y + security sweep fixes (consciously revised per §1.6: v51 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -871,7 +871,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v51", "sw.js 1.17.12: APP_CACHE v51 — the audit-fix shell needs a new cache key or the deployed v50 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v52", "sw.js 1.17.13: APP_CACHE v52 — the a11y/security shell needs a new cache key or the deployed v51 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1047,7 +1047,9 @@ assert(
 );
 // F7 — handle visibility (rides F1's token) + hit area + copy; safe-area insets; NOW button tap-48.
 assertIncludes(html, 'id="focus-drag-handle"', "index.html 1.16.5: focus handle carries an id for the hit-area rule");
-assertIncludes(html, "#focus-drag-handle::after { content: ''; position: absolute; left: -6px; right: -6px; top: -12px; bottom: -12px; }", "index.html 1.16.5: handle hit band ~28px with ZERO layout growth (was the only sub-44px target on screen — 40x4 — while also invisible)");
+// 1.17.13 (§1.6 consciously REVISED from the 1.16.5 28px pin): the band now
+// meets the 44px floor, still with zero layout growth.
+assertIncludes(html, "#focus-drag-handle::after { content: ''; position: absolute; left: -6px; right: -6px; top: -20px; bottom: -20px; }", "index.html 1.17.13: handle hit band 44px with ZERO layout growth (was 28px)");
 assertIncludes(html, 'title="Tap to expand diagnostics"', "index.html 1.16.5: handle title says Tap (it is a tap target; 'Swipe' was a copy lie)");
 assertIncludes(html, 'uppercase tracking-widest overlay-safe">', "index.html 1.16.5: ETA bar honors the notch safe-area (fixed top-2 on mobile previously sat under the status bar)");
 assertIncludes(html, 'pointer-events-none overlay-safe"', "index.html 1.16.5: tracking progress bar honors the notch safe-area (fixed top-0)");
@@ -1271,7 +1273,8 @@ assert(!html.includes("armNavZoomReturn") && !html.includes("driveZoomTarget") &
 assertIncludes(html, "id=\"zoom-scale-chip\"", "1.17.5: SCREEN-LOCKED zoom/scale chip markup (sibling of #hud-map)");
 assertIncludes(html, "id=\"zoom-scale-text\"", "1.17.5: zoom/scale chip text element");
 assertIncludes(html, "zoomScaleChip: document.getElementById('zoom-scale-chip')", "1.17.5: zoom/scale chip is in the DOM cache");
-assertIncludes(html, "state.mapObj.on('zoom', _showZoomScale);", "1.17.5: chip updates on every zoom event");
+// 1.17.13 (§1.6 revised from the 1.17.5 both-events pin): zoomend only.
+assert(!html.includes("state.mapObj.on('zoom', _showZoomScale);"), "1.17.13: chip handler no longer double-runs on zoom + zoomend");
 assertIncludes(html, "state.mapObj.on('zoomend', _showZoomScale);", "1.17.5: chip also updates on zoomend (fractional pinch + fitBounds)");
 assertIncludes(html, "_zoomChipTimer: null, _zoomChipText: '',", "1.17.5: chip timer + text cache pre-declared (hidden-class + key-guard)");
 // 1.17.9 — measured navigation feel: 48 style writes/s, arrow wobble, zoom tile storm.
@@ -1307,6 +1310,19 @@ assertIncludes(html, "let _offlineListGen = 0;", "1.17.12: offline brand list ha
 assertIncludes(swSrc, "_apiCacheBytes = Math.max(0, _apiCacheBytes - replacedBytes);", "1.17.12: SW API byte counter subtracts the replaced cache entry");
 assertIncludes(html, "const _progTotalKm = (typeof state.driveRouteKm === 'number' && state.driveRouteKm > 0) ? state.driveRouteKm : null;", "1.17.12: progress tape derives from remaining distance (100% only at the destination)");
 assertIncludes(html, "if (gen !== _offlineListGen) return;", "1.17.12: a newer offline-list render owns the list");
+// 1.17.13: a11y sweep fixes.
+assertIncludes(html, 'id="purge-gps-hint" role="status" aria-live="polite"', "1.17.13: purge phase narration reaches screen readers");
+assertIncludes(html, 'id="magcal-status-text" role="status" aria-live="polite"', "1.17.13: calibration verdict is announced");
+assertIncludes(html, "expandBtn.setAttribute('aria-expanded', 'true');", "1.17.13: Aero expand button exposes its state");
+assertIncludes(html, 'id="ui-tape-spd-box" role="button" tabindex="0" title="Toggle km/h · knots"', "1.17.13: speed-unit toggle is keyboard/AT operable (content-named: WCAG 2.5.3)");
+assertIncludes(html, "if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _toggleUnits(); }", "1.17.13: Enter/Space activate the unit toggle");
+assertIncludes(html, "DOM.tacticalBtn.setAttribute('aria-pressed', 'true');", "1.17.13: Drive/Map mode button exposes pressed state");
+assertIncludes(html, "DOM.audio.btn.setAttribute('aria-pressed', String(state.audioEnabled));", "1.17.13: sonar toggle exposes pressed state");
+assertIncludes(html, "DOM.radarOverlayBtn.setAttribute('aria-pressed', String(!!state.radarOverlayOn));", "1.17.13: radar toggle exposes pressed state");
+assertIncludes(html, "padding-top: env(safe-area-inset-top) !important;", "1.17.13: fullscreen focus is notch-safe (env only - zero rig pixel drift)");
+assertIncludes(html, "#ui-tape-spd-box::after { content: ''; position: absolute; left: -2px; right: -2px; top: -5px; bottom: -5px; }", "1.17.13: unit toggle hit area reaches 44px without layout growth");
+assertIncludes(html, "body.night .hud-card .text-gray-400 { color: #d1d5db; }", "1.17.13: night dim no longer pushes secondary labels below AA");
+assert(!/id="zoom-scale-chip"[^>]*aria-live/.test(html), "1.17.13: zoom chip is not a live region (it flooded SR users per pinch step)");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
 // 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
 assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.6: basemap stays keyless OSM standard (the CartoDB swap was rig-rejected: 'API KEY REQUIRED')");

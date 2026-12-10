@@ -24,8 +24,13 @@
             if (document.visibilityState === 'visible' && wakeLock === null) {
                 requestWakeLock();
             } else if (document.visibilityState === 'hidden' && wakeLock !== null) {
-                try { await wakeLock.release(); } catch (e) { /* browser already released */ }
+                // 1.17.13 (lifecycle sweep): null the field BEFORE awaiting.
+                // A quick hide→show used to see wakeLock non-null in the visible
+                // branch (so it requested nothing) and then the await's
+                // continuation nulled it - leaving no lock while visible.
+                const l = wakeLock;
                 wakeLock = null;
+                try { await l.release(); } catch (e) { /* browser already released */ }
             }
         });
         document.addEventListener('pagehide', async () => {

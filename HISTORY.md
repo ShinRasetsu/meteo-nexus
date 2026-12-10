@@ -118,6 +118,67 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.13 — 2026-12-10 (patch: five-perspective hunter sweep — 14 verified fixes)
+
+### Bump rationale
+
+Patch bump 1.17.12 → 1.17.13, user-directed *"use multiple agents to check the whole project again for every perspective"* and *"implement corrections and upgrade necessary then push"*. Five read-only fresh-context hunters ran in parallel (security/privacy, UI-UX/a11y via the perfection-auditor, performance/battery, lifecycle/races/storage, accuracy/data); every candidate was hand-verified against source before being applied or dismissed. The technique itself is now part of the flow (`AUDIT-HUNTERS.md`, AGENTS.md §2). `APP_CACHE` **v51 → v52**.
+
+### Applied (hand-verified, 14)
+
+**Security & privacy**
+1. `40-render-telemetry.js` — the verdict-basis lines were joined into `innerHTML` unescaped; `metarNote` embeds the third-party METAR `wx` string → XSS via a hostile proxy response. Every basis line is now `sanitizeHTML`-escaped (no line intentionally contains markup).
+2. `index.template.html` CSP — `object-src 'none'` added (was falling back to the broad `default-src`).
+
+**UI/UX & accessibility**
+3. Purge flow narration (`#purge-confirm-text`, `#purge-gps-hint`) is now `role="status" aria-live="polite"` — the up-to-12 s progress was visual-only.
+4. `#magcal-status-text` is a live region, and its writer now only assigns on change (it redraws at the capped cadence and a same-text assignment still mutates the node).
+5. `#zoom-scale-chip` is no longer a live region (it rewrote text at 0.1-zoom resolution on every pinch/wheel step, flooding screen readers).
+6. Aero expand button now exposes `aria-expanded` + a state-correct `aria-label` (was a static "Expand").
+7. The km/h ↔ knots box is keyboard/AT operable (`role="button"`, `tabindex="0"`, Enter/Space) and its hit area reaches 44 px via an invisible `::after` band (no layout or paint change).
+8. `.section-fullscreen` gained `padding-top/bottom: env(safe-area-inset-*)` (env only, no floor → zero rig pixel drift; notched devices clear the status bar).
+9. `#focus-drag-handle` hit band 28 → 44 px (zero layout growth).
+10. Sonar, radar-overlay and Drive/Map buttons now expose `aria-pressed` (and the mode button an action-accurate label) on every writer path.
+11. Night-mode contrast: `body.night .hud-card .text-gray-400` lifted to `#d1d5db` (the dim pushed secondary labels to ≈4.2:1, below AA; the night-vision dim itself is unchanged).
+
+**Performance**
+12. `48-aero-hud.js` — `AbsoluteOrientationSensor` runs at 60 Hz only to serve a boot-race fallback; it now stops itself as soon as `liveMagHeading` or `fusedHeading` exists (previously ran all session on battery).
+13. `24-visual-loop.js` — `--user-heading` is written on the MARKER element (its only consumer is the 32 px arrow), not on `#hud-map`, whose whole subtree (~360 retained tiles + every marker) was style-invalidated per step.
+14. `sw.js` tile handler probes MAP_CACHE directly instead of `caches.match` across all four caches (2-4 redundant backend probes per tile request on the render critical path); the zoom chip handler is bound to `zoomend` only (both events carried the same level per step).
+
+**Lifecycle / correctness**
+15. `33-gps-tracking.js` — route-control callbacks are identity-guarded: LRM never aborts an in-flight router request on `removeControl`, so a cleared/replaced route's late `routesfound` could resurrect the old route (totals, markers, intel).
+16. `27-wake-lock.js` — the lock field is nulled BEFORE awaiting `release()`, so a quick hide→show no longer ends with no wake lock while visible.
+17. `34-route-intel-fetch.js` ×2 — abort check moved before the marker-pool mutation; the intel-cache signature is stamped only after a successful persist (a quota failure used to suppress retries for the session).
+18. `45-fuel-manager.js` ×3 — the fuel-stations import rejection is caught and painted honestly; route/nearest cache keys carry geometry identity (endpoints alone collided inside ~1.1 km cells); the nearest key now uses ~110 m precision.
+19. `sw.js` navigation handler — only the app document may refresh the shell cache (any same-origin HTML navigation used to overwrite `./index.html`).
+20. `24-visual-loop.js` heading text wrap-normalized (`"0-80°"` can no longer print from the unbounded accumulator).
+21. `33-gps-tracking.js` intel chain stops re-arming once the route is cleared (was one wake per minute for the rest of the session; re-armed by the next route).
+
+### Deferred (rationale recorded, not hidden)
+
+- **Mag-heading mirror (`30-mag-hooks.js:75`)** and the **double bias-angle** on the OS-heading path: both are real per the hunters, but the correct sign depends on the platform's axis convention and can only be settled on a device; a wrong "fix" would be worse than the bug.
+- **Remaining-distance discontinuity at node crossings** (chord vs stride): a normalization design that needs its own fixtures.
+- **Route timeline painting DRY 0% when no model reports**: changes timeline semantics; the app-wide "missing ≠ clear" doctrine suggests a gray NO DATA state as a separate product decision.
+- **Chart tooltip weekday timezone**, **Brier duplicate snapshots**, **no-data-hour consensus**: each changes displayed or learned semantics; parked for a deliberate decision.
+- **keepBuffer 8 → lower**: needs a real-device blank-edge measurement; churn without evidence is forbidden.
+- **Scale control removal**, **Aero tape work while hidden**, **CDN cache invalidation**, **opaque error tiles**, **clickjacking headers** (host-only), **at-rest position data TTLs**, **exact pin coordinates in public HISTORY**: recorded as decisions/infra items; the last one needs the user's call on rewriting public history.
+- Exact user coordinates already published in HISTORY.md: flagged to the user separately (the repo is public).
+
+### Files touched
+
+`VERSION` → 1.17.13 · `package.json` · `sw.js` · `src/index.template.html` · `src/app/04-radar-ground-truth.js` · `07-radar-overlay.js` · `18-state-store.js` · `24-visual-loop.js` · `27-wake-lock.js` · `29-mag-calibration.js` · `33-gps-tracking.js` · `34-route-intel-fetch.js` · `39-normalize-telemetry.js` · `40-render-telemetry.js` · `43-fetch-data.js` · `44-reset.js` · `45-fuel-manager.js` · `48-aero-hud.js` · `src/app/manifest.json` (byte pin 798847) · `index.html` (generated, 891,125 bytes sha256 `6f1221d314bee1ca`) · `AUDIT-HUNTERS.md` (new) · `tests/sanity.test.js` (APP_CACHE guards + 2 old guards consciously REVISED per §1.6) · `AGENTS.md` §2/§11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+lint 0 · sanity **671/671** · unit 66/66 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection.
+
+### Blind spots considered (§8)
+
+Each applied fix was re-checked for races (all single-threaded writers), leaks (no new timers beyond the self-clearing zoom resume), coercion (typeof/Number.isFinite gates everywhere), off-by-one (wrap-normalized modulo at both heading sites) and unhandled rejections (the fuel import is now caught). Visual compositing: goldens expected unchanged (invisible hit bands, env()-only padding, state attributes) and re-run in the rig.
+
+---
+
 ## 1.17.12 — 2026-12-10 (patch: full-project audit round — 8 verified defects fixed)
 
 ### Bump rationale

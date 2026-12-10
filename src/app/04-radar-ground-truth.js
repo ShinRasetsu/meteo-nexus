@@ -83,6 +83,8 @@
         function syncRadarLegend() {
             const el = document.getElementById('radar-legend');
             if (!el) return;
+            // 1.17.13 (a11y sweep): single funnel for the toggle's exposed state.
+            if (DOM.radarOverlayBtn) DOM.radarOverlayBtn.setAttribute('aria-pressed', String(!!state.radarOverlayOn));
             el.classList.toggle('hidden', !state.radarOverlayOn);
             if (state.radarOverlayOn) { buildRadarLegend(); syncRadarStatus(); }
         }

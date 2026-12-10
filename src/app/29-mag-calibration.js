@@ -143,7 +143,14 @@
             const statusEl = magCalState._statusEl;
             if (statusEl) {
                 const span = statusEl.querySelector('span');
-                if (span) span.textContent = magCalState.capturing ? 'CAPTURING...' : (magCalState.quality >= 0.8 ? 'READY' : 'NEEDS CAL');
+                // 1.17.13 (a11y sweep): the status span is a live region now -
+                // write only on change (this runs at the capped draw cadence,
+                // and a same-text textContent assignment still mutates the node).
+                const statusTxt = magCalState.capturing ? 'CAPTURING...' : (magCalState.quality >= 0.8 ? 'READY' : 'NEEDS CAL');
+                if (span && magCalState._lastStatusTxt !== statusTxt) {
+                    magCalState._lastStatusTxt = statusTxt;
+                    span.textContent = statusTxt;
+                }
             }
             const goBtn = magCalState._goBtnEl;
             if (goBtn) {

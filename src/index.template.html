@@ -6,7 +6,7 @@
     <title>MeteoNexus | Active Telemetry HUD</title>
 <meta name="description" content="Glanceable multi-model weather verdicts with radar and METAR ground truth, drive-mode navigation, and offline-first PWA telemetry for the road.">
     
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://api.open-meteo.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://gmaps-proxy.strikefreedomnine.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://unpkg.com; script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://marine-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://tilecache.rainviewer.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://gmaps-proxy.strikefreedomnine.workers.dev; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://api.open-meteo.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://gmaps-proxy.strikefreedomnine.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://unpkg.com; script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://marine-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://tilecache.rainviewer.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.bigdatacloud.net https://overpass-api.de https://overpass.kumi.systems https://valhalla1.openstreetmap.de https://router.project-osrm.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://gmaps-proxy.strikefreedomnine.workers.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#000000">
     <!-- Modern Web Guidance (dark-mode): declare supported schemes in HTML
@@ -252,6 +252,10 @@ them for instant render on every later boot. -->
         body.night header, body.night footer { filter: brightness(0.7); }
         body.night .text-brand-teal { filter: brightness(0.85); }
         body.night .text-brand-red  { filter: brightness(0.85); }
+        /* 1.17.13 (a11y sweep): the night dim pushes text-gray-400 below AA
+           (≈4.2:1). Lift the secondary labels one step instead of weakening
+           the night-vision dim itself. */
+        body.night .hud-card .text-gray-400 { color: #d1d5db; }
         body.night { background-color: #050505 !important; }
         body.night, body.night .hud-card, body.night header, body.night footer,
         body.night .text-brand-teal, body.night .text-brand-red,
@@ -300,6 +304,11 @@ them for instant render on every later boot. -->
             position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; 
             z-index: 9999 !important; margin: 0 !important; border-radius: 0 !important; max-width: none !important; 
             height: 100vh !important; overflow-y: auto !important; background-color: #000000 !important; 
+            /* 1.17.13 (a11y sweep): notch-safe in fullscreen. env() only (no
+               floor) so desktop/rig layout is byte-identical; on a notched
+               phone the header clears the status bar. */
+            padding-top: env(safe-area-inset-top) !important;
+            padding-bottom: env(safe-area-inset-bottom) !important;
         }
         .section-fullscreen .map-wrapper { height: calc(100vh - 100px) !important; }
         /* U3-PLOT: the chart now lives inside the telemetry focus block, so its
@@ -376,7 +385,11 @@ them for instant render on every later boot. -->
            perform the same toggleFocus('sec-telemetry') the adjacent
            expand button does, so an extended zone cannot mis-fire. */
         #focus-drag-handle { position: relative; cursor: pointer; }
-        #focus-drag-handle::after { content: ''; position: absolute; left: -6px; right: -6px; top: -12px; bottom: -12px; }
+        /* 1.17.13 (a11y sweep): 28px hit band -> 44px floor, zero layout growth. */
+        #focus-drag-handle::after { content: ''; position: absolute; left: -6px; right: -6px; top: -20px; bottom: -20px; }
+        /* 1.17.13: the speed-unit toggle is ~34px tall - extend its hit area to
+           the 44px floor invisibly (no layout or paint change). */
+        #ui-tape-spd-box::after { content: ''; position: absolute; left: -2px; right: -2px; top: -5px; bottom: -5px; }
         /* U2-FOCUS: density-by-mode. Diagnostic rows (node strip, model table,
            spread/regime line) exist only for the fullscreen readout — hidden in
            the driving glance, revealed by the existing focus class. Zero JS. */
@@ -763,7 +776,10 @@ grid inside #sec-telemetry, not the page landmark. -->
                  far am I zoomed?". This chip is a SCREEN-LOCKED sibling of
                  #hud-map (a child would inherit the rotation). It appears on
                  every zoom event, holds 3.5 s, then hides. -->
-            <div id="zoom-scale-chip" aria-live="polite" aria-atomic="true" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[1000] hidden pointer-events-none overlay-safe">
+            <!-- 1.17.13: NOT a live region (a11y sweep finding) - it rewrote text at
+                 0.1-zoom resolution on every pinch/wheel step, flooding screen
+                 readers. It stays on-demand readable while visible. -->
+            <div id="zoom-scale-chip" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[1000] hidden pointer-events-none overlay-safe">
                 <div class="bg-surface-900/90 border border-brand-teal/50 rounded-lg px-2 py-1 shadow-lg backdrop-blur-md font-mono text-[10px] md:text-xs font-bold tracking-widest text-brand-teal">
                     <span id="zoom-scale-text">Z18 · -- M</span>
                 </div>
@@ -1053,8 +1069,9 @@ grid inside #sec-telemetry, not the page landmark. -->
     <div id="custom-modal" role="dialog" aria-modal="true" aria-labelledby="purge-modal-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
         <div class="bg-surface-900 border-4 border-brand-red rounded-2xl p-6 max-w-sm w-full shadow-[0_0_30px_rgba(239,68,68,0.3)]">
             <h2 id="purge-modal-title" class="text-xl font-black text-brand-red uppercase tracking-widest mb-2"><i class="fa-solid fa-triangle-exclamation"></i> Critical Warning</h2>
-            <p id="purge-confirm-text" class="text-gray-300 font-mono text-sm mb-6">This will completely wipe current session configurations, clear all cached data, and restart the system. Proceed?</p>
-            <p id="purge-gps-hint" class="hidden"></p>
+            <!-- 1.17.13: role=status so the up-to-12s purge narration reaches screen readers (the buttons disable, focus drops, and nothing was announced before). -->
+            <p id="purge-confirm-text" role="status" aria-live="polite" class="text-gray-300 font-mono text-sm mb-6">This will completely wipe current session configurations, clear all cached data, and restart the system. Proceed?</p>
+            <p id="purge-gps-hint" role="status" aria-live="polite" class="hidden"></p>
             <div class="flex flex-col sm:flex-row gap-3 sm:justify-end">
                 <button id="purge-cancel-btn" onclick="closeModal('custom-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Cancel</button>
                 <button id="purge-confirm-btn" onclick="executePurge()" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-brand-red text-white font-black rounded-lg transition-all uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(239,68,68,0.5)]">Purge All</button>
@@ -1079,7 +1096,7 @@ grid inside #sec-telemetry, not the page landmark. -->
             <div class="relative w-full h-48 bg-black/40 rounded-xl border-2 border-surface-700 overflow-hidden">
                 <canvas id="magcal-canvas" class="absolute inset-0 w-full h-full"></canvas>
                 <div id="magcal-status" class="absolute top-2 left-2 right-2 flex justify-between items-center gap-2 pointer-events-none">
-                    <span id="magcal-status-text" class="text-[10px] font-mono font-black uppercase tracking-widest text-brand-purple bg-black/60 px-2 py-1 rounded min-w-0 truncate">READY</span>
+                    <span id="magcal-status-text" role="status" aria-live="polite" class="text-[10px] font-mono font-black uppercase tracking-widest text-brand-purple bg-black/60 px-2 py-1 rounded min-w-0 truncate">READY</span>
                     <span id="magcal-count" class="text-[10px] font-mono font-black uppercase tracking-widest text-gray-400 bg-black/60 px-2 py-1 rounded shrink-0">0 samples</span>
                 </div>
             </div>

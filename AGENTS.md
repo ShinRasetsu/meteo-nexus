@@ -67,6 +67,17 @@ it - never earlier.
 | manifest.json / PWA install surfaces (icons, screenshots, install prompt) | Full pipeline + PWA standards gate: the unified audit's `pwa-manifest` check enforces the `/progressive-web-app` skill's Checklist Before Shipping (all icons maskable, install screenshots with narrow+wide form factors, name/short_name/local icons/display=standalone). Load the skill when touching these surfaces. |
 | package.json deps / audit pipeline / playwright rig | Full pipeline — the osv supply-chain gate + csp-evaluator CSP-bypass gate ride the MANDATORY audit chain (10 scanners); `npx playwright test` covers the axe-core a11y fixture (pinned violations shrink only via documented fixes) |
 | Version bump requested | Release Gate (sec 9) |
+| User requests a full-project audit / "every perspective" | Full pipeline + **E6 multi-hunter sweep** (AUDIT-HUNTERS.md: five parallel read-only fresh-context hunters) + hand verification of every candidate before applying or dismissing. Hunters never edit files; applied fixes re-run the full pipeline. |
+
+**E6 multi-hunter sweep (institutionalised 2026-12-11).** The scanners prove
+structure; hunters probe meaning. Five perspectives run in parallel
+(security/privacy, UI-UX/a11y, performance/battery, lifecycle/races/storage,
+accuracy/data), each required to prove candidates from source with
+file:line + a failing scenario. The orchestrator treats every candidate as
+unverified: it re-reads the code and applies only what survives (two of the
+defects found this way - a post-`close()` `getImageData` and an
+attribute-context injection - are invisible to every scanner). Procedures,
+prompt skeletons and the orchestrator checklist live in `AUDIT-HUNTERS.md`.
 
 ## 3. Canonical pipelines
 
@@ -305,9 +316,9 @@ From HISTORY.md "How to bump version in a new session":
 - No new fetch/Worker/URL origin without a CSP meta entry - let audit:csp
   confirm, but manual review beats the scanner catching it last.
 
-## 11. Reference numbers (verified v1.17.12, 2026-12-10)
+## 11. Reference numbers (verified v1.17.13, 2026-12-10)
 
- - sanity.test.js - 659 substring assertions / 0 failing (incl. 4 negative-pair
+ - sanity.test.js - 671 substring assertions / 0 failing (incl. 4 negative-pair
   removals: sec-plot, altimeter+rel-angle, CRS/TAL, Regime/Spread/Brier+NO ROUTE;
   +9 from the 1.10.2 audit round, +5 from GPS-denial recovery, +4 from the
   1.10.3 headline-consensus overhaul, +2 from the 2026-09-25 corroboration gate
@@ -468,7 +479,15 @@ From HISTORY.md "How to bump version in a new session":
     +8 from the 1.17.12 full-project audit round (route-radar size capture,
        attribute escaper, lastHudLat single-writer, button capture, prefetch
        budget/pacing, remaining-based progress, magcal draw cap, SW byte
-       counter; APP_CACHE v50→v51)
+       counter; APP_CACHE v50→v51),
+    +12 from the 1.17.13 five-hunter sweep (METAR basis escape, CSP object-src,
+       purge/magcal live regions, zoom chip de-lived, Aero aria-expanded,
+       keyboard unit toggle + hit bands, fullscreen safe-area, aria-pressed
+       trio, night contrast, orientation-sensor stop, marker-scoped heading
+       write, MAP_CACHE probe, zoomend-only chip, route-control identity
+       guard, wake-lock ordering, intel abort/persist ordering, fuel import
+       catch + geometry keys, shell-refresh path gate, heading wrap; 2 old
+       guards consciously REVISED per §1.6; APP_CACHE v51→v52)
  - tests/unit/ - 66 executable fixtures / 0 failing (worker kernel, fuel
    search funnel + Caltex id-table proven against live JSON, WGS84 distance
    arcs, fastDistance mirror parity + 10 skill-adaptation fixtures + 9
@@ -495,9 +514,9 @@ From HISTORY.md "How to bump version in a new session":
   (10 toggle cycles, post-GC heap <3 MB, DOM growth <80, no long task >100 ms).
   Golden PNGs: tests/pixel-baseline.spec.js-snapshots/ (8 files, regenerated
   deliberately with --update-snapshots). Axe pin EMPTY since 1.15.0.
- - index.html - ~12456 lines / ~882 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1105-12432 (~789 KB)
+ - index.html - ~12566 lines / ~891 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1122-12542 (~797 KB)
  - worker.js - 316 lines; sw.js - 528 lines; fuel-stations.js - ~430 lines (open-now engine added)
- - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 791386); scripts/build-app.mjs is the only writer of index.html
+ - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 798847); scripts/build-app.mjs is the only writer of index.html
 - ESLint - ecmaVersion 2022 (eslint.config.js:32,46); no-empty with
   allowEmptyCatch:false (eslint.config.js:19). Toolchain current as of 2026-12-06:
   eslint 10.16.0, globals 17.15.0, @eslint/js 10.0.1, @playwright/test 1.65.2

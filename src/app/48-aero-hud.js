@@ -37,6 +37,11 @@
             if (perms.every(p => p.state !== 'denied')) {
                 const sensor = new AbsoluteOrientationSensor({ frequency: 60 });
                 sensor.addEventListener('reading', () => {
+                    // 1.17.13 (perf sweep): deviceHeading is only consumed when
+                    // BOTH liveMagHeading and fusedHeading are null (boot race).
+                    // Stop the 60 Hz fused hardware stream once either exists -
+                    // it previously ran for the whole session on battery.
+                    if (st.liveMagHeading !== null || st.fusedHeading !== null) { sensor.stop(); return; }
                     st.quaternionActive = true;
                     const q = sensor.quaternion;
                     const vx = -2 * (q[0] * q[2] + q[3] * q[1]);
@@ -176,7 +181,11 @@
                         <div id="ui-tape-spd-strip" class="tape-strip"></div>
                         <div class="tape-caret-right"></div>
                     </div>
-                    <div id="ui-tape-spd-box" title="Toggle km/h · knots" style="width:56px;background:rgba(0,0,0,0.85);border:1px solid #3b82f6;border-radius:6px;text-align:center;padding:3px 0;cursor:pointer;pointer-events:auto">
+                    <!-- 1.17.13 (a11y sweep): real button semantics - it was a click-only div. -->
+                    <!-- 1.17.13 (a11y sweep): real button semantics - it was a click-only div.
+                         No aria-label: the accessible name is the visible speed+unit text
+                         (WCAG 2.5.3 label-in-name); title carries the hint. -->
+                    <div id="ui-tape-spd-box" role="button" tabindex="0" title="Toggle km/h · knots" style="position:relative;width:56px;background:rgba(0,0,0,0.85);border:1px solid #3b82f6;border-radius:6px;text-align:center;padding:3px 0;cursor:pointer;pointer-events:auto">
                         <div id="ui-tape-spd-num" class="font-mono text-base font-black text-brand-blue" style="line-height:1.1">---</div>
                         <div id="ui-tape-spd-unit" class="font-mono font-bold text-gray-400" style="font-size:8px;letter-spacing:0.1em">KM/H</div>
                     </div>
@@ -349,14 +358,21 @@
             };
             paintUnitCaptions();
             const spdBox = radarCard?.querySelector('#ui-tape-spd-box');
-            if (spdBox) spdBox.addEventListener('click', async () => {
+            const _toggleUnits = async () => {
                 const nxt = (window.__METEO_CORE_STATE.units === 'kt') ? 'kmh' : 'kt';
                 window.__METEO_CORE_STATE.units = nxt;
                 try { await localforage.setItem('aero_units', nxt); }
                 catch (e) { console.debug('[aero] units persist failed:', e && e.message); }
                 paintUnitCaptions();
                 buildSpdTape();
-            });
+            };
+            if (spdBox) {
+                spdBox.addEventListener('click', _toggleUnits);
+                // 1.17.13: keyboard path for the unit toggle (was click-only).
+                spdBox.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _toggleUnits(); }
+                });
+            }
             localforage.getItem('aero_units').then(v => {
                 if (v !== 'kt' && v !== 'kmh') return;
                 window.__METEO_CORE_STATE.units = v;
@@ -404,6 +420,9 @@
                         fitAeroDial();
                         measureTapes();
                         expandBtn.innerHTML = '<i class="fa-solid fa-compress text-base"></i>';
+                        // 1.17.13 (a11y sweep): expose the state, not just the glyph.
+                        expandBtn.setAttribute('aria-expanded', 'true');
+                        expandBtn.setAttribute('aria-label', 'Collapse Aero HUD');
                         document.body.classList.add('overflow-hidden');
                     } else {
                         radarCard.classList.remove('fixed', 'inset-0', 'z-[9999]', 'h-[100dvh]', 'rounded-none', 'bg-surface-900/95', 'backdrop-blur-md');
@@ -412,6 +431,8 @@
                         dialScaler.style.marginTop = '';
                         dialScaler.style.marginBottom = '';
                         expandBtn.innerHTML = '<i class="fa-solid fa-expand text-base"></i>';
+                        expandBtn.setAttribute('aria-expanded', 'false');
+                        expandBtn.setAttribute('aria-label', 'Expand Aero HUD');
                         document.body.classList.remove('overflow-hidden');
                     }
                 });

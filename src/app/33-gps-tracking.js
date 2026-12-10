@@ -475,6 +475,8 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 // (pre-existing, masked by the old chip's feedback).
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
                 updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
+                DOM.tacticalBtn.setAttribute('aria-pressed', 'true');
+                DOM.tacticalBtn.setAttribute('aria-label', 'Drive Mode active. Switch to Map Mode');
                 const seedRot = (state.mapObj.getZoom() < DRIVE_NORTH_Z || state.visual.heading === null)
                     ? 0
                     : Math.round(state.visual.heading * 2) / 2;
@@ -547,6 +549,9 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 const targetZoom = DRIVE_ENTRY_ZOOM;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
                 updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
+                // 1.17.13 (a11y sweep): expose mode state + the action's name.
+                DOM.tacticalBtn.setAttribute('aria-pressed', 'true');
+                DOM.tacticalBtn.setAttribute('aria-label', 'Drive Mode active. Switch to Map Mode');
                 if (state.visual.lat !== null) {
                     state.mapObj.setView([state.visual.lat, state.visual.lon], targetZoom, { animate: false });
                     state.lastSetViewLat = state.visual.lat; state.lastSetViewLon = state.visual.lon; state._lastSetViewTS = performance.now();
@@ -587,6 +592,8 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.lastCssHeading = null;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-map text-lg md:text-xl"></i>`);
                 updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-brand-purple text-brand-purple w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-all font-mono");
+                DOM.tacticalBtn.setAttribute('aria-pressed', 'false');
+                DOM.tacticalBtn.setAttribute('aria-label', 'Map Mode active. Switch to Drive Mode');
                 if (state.currentRouteCoords && state.currentRouteCoords.length > 0) {
                     const bounds = L.latLngBounds(state.currentRouteCoords);
                     state.mapObj.fitBounds(bounds, { padding: [50, 50], animate: true });
@@ -678,7 +685,10 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                     if (DOM.zoomScaleChip) DOM.zoomScaleChip.classList.add('hidden');
                 }, 3500);
             };
-            state.mapObj.on('zoom', _showZoomScale);
+            // 1.17.13 (perf sweep): zoomend only. Both events carried the same
+            // level per step, so every pinch step ran the projections twice.
+            // The chip is visual feedback (no live region since 1.17.13) and
+            // updates when the gesture settles.
             state.mapObj.on('zoomend', _showZoomScale);
             // 1.17.3: EVERY initMap caller must enter Drive Mode. The async
             // paths (watch first fix, boot one-shots, processNodes rescue) used
@@ -906,6 +916,8 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 }
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-location-crosshairs text-xl md:text-2xl opacity-70 hover:opacity-100 transition-opacity"></i>`);
                 updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-surface-600 text-gray-400 w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center transition-all font-mono");
+                DOM.tacticalBtn.setAttribute('aria-pressed', 'false');
+                DOM.tacticalBtn.setAttribute('aria-label', 'Map unlocked. Re-lock to Drive Mode');
             });
             state.mapObj.on('dragend', () => {
                 // 1.17.7: silent recenter starts its quiet window when the
@@ -1034,8 +1046,13 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                     return L.marker(wp.latLng, { pane: 'uprightPane', icon: L.divIcon({ className: 'bg-brand-red border-2 border-white rounded-full w-5 h-5 shadow-[0_0_15px_rgba(239,68,68,0.8)] animate-pulse', iconSize: [20, 20] }) });
                 }
             }).addTo(state.mapObj);
-            state.routeCtrl.on('routesfound', (e) => { updateRouteStatus(e); });
-            state.routeCtrl.on('routingerror', (e) => handleRouteError(e));
+            // 1.17.13 (lifecycle sweep): identity-guard the callbacks. LRM never
+            // aborts an in-flight router request on removeControl, so a CLEAR or
+            // a new destination mid-route could let the OLD control's late
+            // routesfound resurrect the cleared route (totals, markers, intel).
+            const _ctrl = state.routeCtrl;
+            _ctrl.on('routesfound', (e) => { if (state.routeCtrl === _ctrl) updateRouteStatus(e); });
+            _ctrl.on('routingerror', (e) => { if (state.routeCtrl === _ctrl) handleRouteError(e); });
         }
 
         function updateInterceptMarkersPool(waypoints) {
@@ -1468,6 +1485,10 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                                 void fetchRouteIntelligence(state._lastRoute, state.intelFetchAbortController.signal).catch(e => console.debug('intel refresh failed:', e && e.message));
                             }
                         }
+                        // 1.17.13 (perf sweep): stop the chain when the route is
+                        // gone instead of waking once a minute forever;
+                        // updateRouteStatus re-arms it on the next route.
+                        if (!state._lastRoute) { state._intelLoopStarted = false; return; }
                         _intelTick();
                     }, 60000);
                 };
