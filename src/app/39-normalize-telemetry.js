@@ -512,9 +512,16 @@
                 fastDistance(state._verdictLat, state._verdictLon, _rd.lat, _rd.lon) <= 5000);
             const rainByRadar = radarFresh && radarNear && _rd.covered === true && typeof _rd.cls === 'string';
             const radarClear = radarFresh && radarNear && _rd.covered === true && _rd.cls === null;
+            // 1.17.15: a CLEAR reading only carries weight where this radar has
+            // demonstrated it can see echoes (capability memory). Measured over
+            // the Philippines: mask "covered", zero echoes in every frame, while
+            // other tropical regions lit up - treating that as clear let a
+            // dataless radar suppress correct model rain claims. Legacy samples
+            // without the field keep the old behavior (`!== false`).
+            const radarCapable = !!(radarClear && _rd.capable !== false);
             const radarNote = rainByRadar
                 ? 'radar ' + _rd.cls + ' ~' + fmtRadarMmh(_rd.mmh) + 'mm/h'
-                : (radarClear ? 'radar: clear' : null);
+                : (radarClear ? (_rd.capable === false ? 'radar: no source data here' : 'radar: clear') : null);
             // METAR (1.13.0): the regional station observation. WET side only —
             // a station reporting precip independently corroborates a rain claim
             // (a second human/instrument source); a CLEAR station never refutes
@@ -550,7 +557,7 @@
             // claims ride the desc line instead. NEVER suppressed: a measured
             // wet (radar echo / METAR precip) and substantial (>=0.5 mm)
             // observed claims (err-loud stays for real-strength claims).
-            const measuredClear = radarClear && metarFresh && !rainByMetar;
+            const measuredClear = radarCapable && metarFresh && !rainByMetar;
             const rainByMinutelyEff = rainByMinutely && !measuredClear;
             const rainByConsensusEff = rainByConsensus && !measuredClear;
             const suppressedModelClaim = measuredClear && (rainByMinutely || rainByConsensus || rainByCurrentValue);
@@ -594,7 +601,7 @@
                 // LAYER 2: a CLEAR RADAR measurement IS the authoritative quorum —
                 // it refutes the marginal model claim regardless of how many models
                 // were heard (a measurement beats a vote).
-                const quorumMet = !lowConfidence || radarClear;
+                const quorumMet = !lowConfidence || radarCapable;
                 if (quorumMet) {
                     // 1.10.5 display semantics (user-directed): the consensus verdict
                     // OWNS the headline — with 3/5 models dry and the nowcast dry, the
@@ -604,7 +611,7 @@
                     // branch, no sonar/haptic, isRainingNow stays false.
                     headlineDetail = null;
                     unconfirmedClaim = wmoDetail.label;
-                    unconfirmedNote = radarClear
+                    unconfirmedNote = radarCapable
                         ? 'single-source claim, refuted by clear radar'
                         : 'single-source claim, unconfirmed by ensemble';
                 } else {

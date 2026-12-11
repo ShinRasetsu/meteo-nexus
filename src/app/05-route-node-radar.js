@@ -66,6 +66,7 @@
                                 // canvas across the parallel tile jobs is safe (see
                                 // the _radarCv sharing contract).
                                 if (_radarCv.width !== bmp.width || _radarCv.height !== bmp.height) { _radarCv.width = bmp.width; _radarCv.height = bmp.height; }
+                                _radarCx.clearRect(0, 0, bmp.width, bmp.height); // 1.17.15: shared canvas - no stale pixels behind transparency
                                 _radarCx.drawImage(bmp, 0, 0);
                                 // 1.17.12: size captured BEFORE close (audit
                                 // finding, verified). An ImageBitmap's

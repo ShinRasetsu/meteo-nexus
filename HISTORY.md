@@ -118,6 +118,53 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.15 — 2026-12-11 (patch: radar capability gate + shared-canvas clear; PAGASA scoping)
+
+### Bump rationale
+
+Patch bump 1.17.14 → 1.17.15. User report: the RainViewer overlay never shows anything over the Philippines, always, even when it rains. Investigation proved the upstream mosaic carries no PH echoes (see below), which exposed an accuracy risk: a covered-but-dataless radar was treated as CLEAR and could suppress correct model rain claims. Both the investigation (PAGASA scoping) and the hardening were requested. `APP_CACHE` **v53 → v54**.
+
+### Evidence (measured, all frames of the last hour)
+
+- Coverage mask says "covered" at Calamba/Manila/Cebu (91-96% transparent per docs), yet **0 echo pixels in all 6 frames** at each. Davao: the mask itself says mostly uncovered.
+- Same frames, same feed: **Kuala Lumpur 3,300-4,300** and **Bangkok 1,000-2,000** echo pixels.
+- Conclusion: RainViewer's public composite carries no usable Philippine radar data. Nothing app-side can paint echoes that never arrive; the overlay stays honest for regions with data.
+
+### PAGASA scoping (probed live)
+
+- `www.pagasa.dost.gov.ph/radar` is reachable; the site's radar page embeds a `panahon.gov.ph` widget (the radar is not server-rendered in the page).
+- `https://bagong.pagasa.dost.gov.ph/themes/hiraia/assets/images/radar/radar.gif` returns a 115 KB GIF, but with **no CORS headers** → displayable via an `<img>` overlay only; pixels unreadable for the verdict or map tiles.
+- `panahon.gov.ph` serves its hydromet widget with `Access-Control-Allow-Origin: *`; the widget references `doppler-radar` / `mosaic-rainrate` / `radar.rain-rate` assets. `/api/Radar` on the PAGASA hosts is 404.
+- Verdict: a PAGASA-based layer is technically possible but would mean reverse-engineering a government web widget and its undocumented asset names - fragile, and a feature-sized change. Not attempted in a patch; recorded for a decision.
+
+### Applied (hand-verified)
+
+1. **Radar capability gate** (`04-radar-ground-truth.js`, `39-normalize-telemetry.js`): each pin sample now scans the full z7 tile once for any echo and remembers "this radar has seen an echo here" per 0.5° cell for 7 days (`radar_capability_v1`, mask cadence). A CLEAR reading only counts - for `measuredClear` suppression, the quorum authority and the refuted-claim note - where capability is demonstrated. Legacy samples without the field keep the old behavior (`!== false`). The status line now prints `RADAR · NO SOURCE DATA HERE` instead of `CLEAR` in such regions.
+2. **Shared-canvas clear** (`04`, `05`): the pooled decode canvas is shared between the coverage probe, the pin sample and the route-tile jobs, and `drawImage` leaves old pixels wherever the new tile is transparent. Every draw now clears first. This was found because the full-tile scan counted stale coverage-mask pixels as echoes - the same staleness could corrupt the coverage probe and route-node reads.
+
+### Live rig proof (390x844, stub GPS at the pin)
+
+- Before the canvas fix: capability read TRUE at the pin (stale pixels) - the rig caught my own first version.
+- After: `RADAR · NO SOURCE DATA HERE`, `radarNow.capable = false`, `covered = true`, `cls = null`, 0 page errors. Where echoes exist (KL/Bangkok) a sample marks capability true.
+
+### Files touched
+
+`VERSION` → 1.17.15 · `package.json` · `sw.js` (APP_CACHE v54) · `src/app/04-radar-ground-truth.js` · `src/app/05-route-node-radar.js` · `src/app/39-normalize-telemetry.js` · `src/app/manifest.json` (byte pin 805369) · `index.html` (generated, 900,053 bytes sha256 `b2072d84a9d86852`) · `tests/sanity.test.js` (APP_CACHE guards + 2 old verdict guards consciously REVISED per §1.6 + 7 new pins) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+lint 0 · sanity **684/684** · unit 66/66 · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection.
+
+### Blind spots considered (§8)
+
+Capability is a memory, not a measurement: a region whose radar works but happened to be dry for a week would abstain from suppression (safe direction - err loud). A region with false echoes (e.g. ground clutter) would mark capable (same trust as before). The cell is 0.5° like the coverage mask, so capability can bleed ~25 km. Persistence shares the purge fence. The status line and verdict now say the same thing about the same sample (one funnel). Residual: only RainViewer's upstream can fix PH coverage; a PAGASA integration remains an open, larger decision.
+
+### PENDING (user device)
+
+Confirm the status line reads NO SOURCE DATA HERE at the pin (and CLEAR/WET where data exists); second-boot v54 update path.
+
+---
+
 ## 1.17.14 — 2026-12-11 (patch: three-lens verifier round + micro-motion)
 
 ### Bump rationale

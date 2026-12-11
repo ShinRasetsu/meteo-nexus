@@ -341,7 +341,10 @@ assertIncludes(html, "window.__METEO_CORE_STATE.isRainingNow = !!(data && data.i
 assertIncludes(html, "const corroborated = rainByMinutelyEff || rainByConsensusEff || (currentAgreement >= 30 && !measuredClear) || rainByRadar || rainByMetar;", "index.html corroboration gate: second independent signal (minutely, consensus, vote, radar, or METAR) — all model-side signals measurement-gated by the tie-break");
 assertIncludes(html, "' (POSSIBLE ' + unconfirmedClaim + ')'", "index.html 1.10.5: consensus verdict owns the headline; uncorroborated single-source claims ride as a (POSSIBLE …) parenthetical");
 assertIncludes(html, "single-source claim, unconfirmed by ensemble", "index.html desc explains the demoted claim instead of letting the card contradict itself");
-assertIncludes(html, "const quorumMet = !lowConfidence || radarClear;", "index.html quorum rule: silence is not a dry vote — demotion requires the authoritative reporting quorum OR a clear radar measurement (a measurement beats a vote)");
+// 1.17.15 (§1.6 consciously REVISED): the radar half of the quorum authority
+// now requires demonstrated echo capability - a mosaic with no source data is
+// not a measurement (proven over PH).
+assertIncludes(html, "const quorumMet = !lowConfidence || radarCapable;", "index.html quorum rule: silence is not a dry vote — demotion requires the authoritative reporting quorum OR a CAPABLE clear radar measurement (a measurement beats a vote)");
 assertIncludes(html, "' (UNCONFIRMED)'", "index.html thin-quorum path: the marginal claim keeps the hedged (UNCONFIRMED) amber headline instead of a thin-majority NO RAIN");
 // LAYER 2 (1.11.0) — radar ground truth: a measurement outranks every model.
 // RainViewer frames+tiles, coverage-mask guard, live-extracted palette, tier-0
@@ -376,7 +379,8 @@ assertIncludes(html, "const rainByMetar = metarFresh && _mt.wet === true;", "ind
 assertIncludes(html, "METAR_STATIONS", "index.html embeds the live-proven PH station table (coords verified against the API 2026-09-25)");
 assertIncludes(html, "`${CONFIG.edgeProxy}/metar?ids=${best.id}`", "index.html METAR rides the existing proxy origin — zero CSP changes");
 // 1.13.0 pre-release fixes: the models-vs-measurements tie-break + Drive Mode zoom re-center.
-assertIncludes(html, "const measuredClear = radarClear && metarFresh && !rainByMetar;", "index.html tie-break: BOTH fresh measurements reading clear suppress model-side rain triggers (the sunny RAIN NOW · MODELS report)");
+// 1.17.15 (§1.6 consciously REVISED): same capability gate on the suppressor.
+assertIncludes(html, "const measuredClear = radarCapable && metarFresh && !rainByMetar;", "index.html tie-break: BOTH fresh measurements reading clear suppress model-side rain triggers (the sunny RAIN NOW · MODELS report) — radar must be CAPABLE, not merely covered");
 assertIncludes(html, "const rainByMinutelyEff = rainByMinutely && !measuredClear;", "index.html ensemble triggers are measurement-gated — a clear radar + clear METAR refutes the nowcast/consensus claims");
 assertIncludes(html, "'models claim rain — measurements clear'", "index.html suppressed model claims stay visible in the desc — the card never hides WHY");
 assertIncludes(html, "state.mapObj.panTo([clat, clon], { animate: false, duration: 0 });", "index.html Drive Mode re-centers on the user after every zoom (Leaflet zooms around the gesture point — the drift report)");
@@ -716,7 +720,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v53'", "sw.js APP_CACHE v53 — 1.17.14 micro-motion + marker-scale + fuel-hours tz fixes (consciously revised per §1.6: v52 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v54'", "sw.js APP_CACHE v54 — 1.17.15 radar capability gate (consciously revised per §1.6: v53 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -871,7 +875,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v53", "sw.js 1.17.14: APP_CACHE v53 — the motion/marker/tz shell needs a new cache key or the deployed v52 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v54", "sw.js 1.17.15: APP_CACHE v54 — the radar-capability shell needs a new cache key or the deployed v53 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1309,6 +1313,13 @@ assertIncludes(html, "animation: _sectionFocusIn 0.12s ease-out;", "1.17.14: sec
 assertIncludes(html, "transform: scale(0.94);", "1.17.14: map buttons spring on press");
 assertIncludes(html, "_distAnim = el.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }]", "1.17.14: distance dip only on change (WAAPI, reduced-motion guarded)");
 assertIncludes(html, "DOM.statusText.animate(", "1.17.14: verdict-flip glow is one-shot at fetch cadence");
+// 1.17.15: radar capability gate (measured over PH: mask says covered, zero echoes ever).
+assertIncludes(html, "radar_capability_v1", "1.17.15: per-cell capability memory persists");
+assertIncludes(html, "const radarCapable = !!(radarClear && _rd.capable !== false);", "1.17.15: clear readings require demonstrated echo capability");
+assertIncludes(html, "const measuredClear = radarCapable && metarFresh && !rainByMetar;", "1.17.15: a dataless radar can no longer suppress model rain claims");
+assertIncludes(html, "const quorumMet = !lowConfidence || radarCapable;", "1.17.15: quorum authority also gated on capability");
+assertIncludes(html, "RADAR · NO SOURCE DATA HERE", "1.17.15: the status line stops claiming CLEAR where the mosaic has no source data");
+assert((html.match(/_radarCx\.clearRect\(0, 0, bmp\.width, bmp\.height\)/g) || []).length >= 2, "1.17.15: the shared decode canvas is cleared before every draw (stale pixels behind transparency corrupted coverage + capability reads)");
 // 1.17.12: full-project audit (E6) fixes.
 assertIncludes(html, "const _bw = bmp.width, _bh = bmp.height;", "1.17.12: route-radar tile size captured BEFORE bmp.close() (getImageData threw for every tile)");
 assertIncludes(html, "const sanitizeAttr = (str) =>", "1.17.12: attribute-context escaper exists (sanitizeHTML never escapes quotes)");

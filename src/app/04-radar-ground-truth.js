@@ -106,6 +106,9 @@
                 if (!near) txt = 'RADAR · POSITION UNKNOWN';
                 else if (r.covered === false) txt = 'RADAR · NO COVERAGE';
                 else if (r.covered === true && typeof r.cls === 'string') txt = 'RADAR · WET NOW ' + r.cls.toUpperCase() + ' ~' + fmtRadarMmh(r.mmh) + 'mm/h';
+                // 1.17.15: covered-but-never-capable means the mosaic has no
+                // source data here (measured over PH) - do not claim CLEAR.
+                else if (r.covered === true && r.cls === null && r.capable === false) txt = 'RADAR · NO SOURCE DATA HERE';
                 else if (r.covered === true && r.cls === null) txt = 'RADAR CLEAR · NO ECHO AT PIN';
                 else txt = 'RADAR · CHECKING';
             } else if (r) {
@@ -169,6 +172,11 @@
                 const bmp = await createImageBitmap(blob);
                 // PF-1 (1.15.1): pooled decode canvas (see _radarCv note).
                 if (_radarCv.width !== bmp.width || _radarCv.height !== bmp.height) { _radarCv.width = bmp.width; _radarCv.height = bmp.height; }
+                // 1.17.15: the pooled canvas is SHARED; drawImage leaves old
+                // pixels wherever the new tile is transparent (source-over),
+                // so a stale echo could make a transparent coverage pixel read
+                // "not covered". Clear before every draw.
+                _radarCx.clearRect(0, 0, bmp.width, bmp.height);
                 _radarCx.drawImage(bmp, 0, 0);
                 const px = _radarCx.getImageData(Math.floor(bmp.width / 2), Math.floor(bmp.height / 2), 1, 1).data;
                 covered = px[3] === 0; // transparent = covered (docs)
@@ -201,6 +209,31 @@
         // coordinate tile (pin at center) → 3×3 max-alpha sample → class.
         // NEVER throws; resolves null when any step fails — a missing radar
         // never blocks telemetry and never votes.
+        // 1.17.15: radar DATA-CAPABILITY memory. A mosaic can claim coverage
+        // (mask) while carrying no source data at all - measured over the
+        // Philippines: the coverage mask said covered, yet every frame was
+        // echo-free for hours while Kuala Lumpur/Bangkok lit up. "No echo" is
+        // only a CLEAR measurement where the radar has demonstrated it can see
+        // echoes; capability is remembered per 0.5 deg cell for 7 days (the
+        // mask cadence), so one dry frame never disables it.
+        const RADAR_CAPABILITY_TTL_MS = 7 * 86400000;
+        const _radarCellKey = (lat, lon) => (Math.round(lat * 2) / 2) + ',' + (Math.round(lon * 2) / 2);
+        async function readRadarCapability(lat, lon) {
+            const key = _radarCellKey(lat, lon);
+            try {
+                const row = (await localforage.getItem('radar_capability_v1')) || {};
+                const cell = row[key];
+                return { key, capable: !!(cell && cell.sawEcho && (Date.now() - cell.ts) < RADAR_CAPABILITY_TTL_MS) };
+            } catch (_) { return { key, capable: false }; }
+        }
+        async function markRadarCapability(key) {
+            try {
+                const row = (await localforage.getItem('radar_capability_v1')) || {};
+                row[key] = { sawEcho: true, ts: Date.now() };
+                if (!state._purging) localforage.setItem('radar_capability_v1', row).catch(() => {});
+            } catch (_) { /* best-effort */ }
+        }
+
         async function fetchRadarSample(lat, lon) {
             try {
                 if (!(await ensureRadarFrames())) return null;
@@ -208,12 +241,13 @@
                 const frame = past[past.length - 1];
                 const covered = await fetchRadarCoverage(lat, lon);
                 if (covered === null) return null;          // unknown coverage → no vote
+                const cap = await readRadarCapability(lat, lon);
                 // 1.14.1: stamp the sample's position — the verdict's
                 // displacement gate (fetch-side move trigger is 5 km) must be
                 // able to reject a backfilled/restored sample taken up to
                 // ~25 km behind the driver (fresh-by-age alone let a clear
                 // sky measured 20 km back suppress model rain claims here).
-                if (covered === false) return { covered: false, cls: null, mmh: null, frameTime: frame.time, ts: Date.now(), lat, lon };
+                if (covered === false) return { covered: false, cls: null, mmh: null, frameTime: frame.time, ts: Date.now(), lat, lon, capable: cap.capable };
                 const latS = lat.toFixed(6), lonS = lon.toFixed(6);
                 const url = `${CONFIG.radarTileHost}${frame.path}/256/7/${latS}/${lonS}/2/1_1.png`;
                 const r = await fetchWithRetry(url, { priority: 'low', timeout: 5000 }, 1, 500);
@@ -222,11 +256,19 @@
                 const bmp = await createImageBitmap(blob);
                 // PF-1 (1.15.1): pooled decode canvas (see _radarCv note).
                 if (_radarCv.width !== bmp.width || _radarCv.height !== bmp.height) { _radarCv.width = bmp.width; _radarCv.height = bmp.height; }
+                _radarCx.clearRect(0, 0, bmp.width, bmp.height); // 1.17.15: shared canvas - no stale pixels behind transparency
                 _radarCx.drawImage(bmp, 0, 0);
                 // 3×3 around center (z7 ≈ 1.2 km/px → ~2 km sample radius)
                 const c0 = Math.floor(bmp.width / 2), c1 = Math.floor(bmp.height / 2);
                 const img = _radarCx.getImageData(c0 - 1, c1 - 1, 3, 3).data;
+                // Full-tile echo scan (~300 km across at z7) for the capability
+                // memory: one early-exit pass at fetch cadence.
+                const _full = _radarCx.getImageData(0, 0, _radarCv.width, _radarCv.height).data;
+                let _anyEcho = false;
+                for (let i = 3; i < _full.length; i += 4) { if (_full[i] > 0) { _anyEcho = true; break; } }
                 bmp.close && bmp.close();
+                if (_anyEcho) { void markRadarCapability(cap.key); }
+                const capable = cap.capable || _anyEcho;
                 let bestA = 0, bi = -1;
                 // 1.13.2 audit fix: the loop bound was i < 12 (3 pixels of a
                 // 9-pixel window — TOP ROW ONLY, so the sample read ~1.2 km
@@ -237,11 +279,12 @@
                 }
                 if (bestA < 100) {
                     // Covered + no echo = the measurement that settles
-                    // "sunny drizzle" disputes: radar-clear.
-                    return { covered: true, cls: null, mmh: 0, frameTime: frame.time, ts: Date.now(), lat, lon };
+                    // "sunny drizzle" disputes: radar-clear. `capable` tells the
+                    // verdict whether this radar has ever seen an echo here.
+                    return { covered: true, cls: null, mmh: 0, frameTime: frame.time, ts: Date.now(), lat, lon, capable };
                 }
                 const m = radarClassForPixel(img[bi], img[bi + 1], img[bi + 2]);
-                return { covered: true, cls: m.cls, mmh: m.mmh, frameTime: frame.time, ts: Date.now(), lat, lon };
+                return { covered: true, cls: m.cls, mmh: m.mmh, frameTime: frame.time, ts: Date.now(), lat, lon, capable: true };
             } catch (e) { console.debug('[radar] sample failed:', e && e.message); return null; }
         }
 
