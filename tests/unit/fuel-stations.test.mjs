@@ -133,7 +133,11 @@ test('isOpenNow honours per-brand status semantics (no schedule -> status fallba
   assert.equal(SearchEngine.isOpenNow(shell('unknown-status'), 'shell'), false);
   const caltex = (is24, operating) => ({ is24_7: is24, hours: { operating } });
   assert.equal(SearchEngine.isOpenNow(caltex(true, null), 'caltex'), true);
-  assert.equal(SearchEngine.isOpenNow(caltex(false, '06:00-22:00'), 'caltex'), true);
+  // 1.17.14 (§1.6 revised): the fixture used '06:00-22:00', which made the
+  // assertion depend on the wall clock (it passed in the evening and failed
+  // in the morning). A full-day window keeps the intent - text hours are
+  // parsed and honoured - without a time-of-day dependency.
+  assert.equal(SearchEngine.isOpenNow(caltex(false, '00:00-24:00'), 'caltex'), true);
   assert.equal(SearchEngine.isOpenNow(caltex(false, null), 'caltex'), false);
   assert.equal(SearchEngine.isOpenNow({}, 'otherbrand'), false);
 });

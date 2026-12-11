@@ -31,6 +31,10 @@
         // last lat/lon we actually panned to, so stationary frames skip panTo.
         let _lastPanLat = 0, _lastPanLon = 0;
         // 1.17.7: `countdown` retired with the visible recenter chip — re-centering is silent.
+        // 1.17.14 (motion review): _reduceMotionMQ (boot-time WAAPI guard) is
+        // declared ONCE in 18-state-store.js - this fragment and 40 both use it
+        // in the same concatenated scope.
+        let _distAnim = null;
         let _trackingEtaKeys = { eta: null, dist: null, next: null, locked: null, prog: null,
             distKey: null, minsQ: -1, etaRkm: -1, progKey: null, progCached: null, nextCached: null, etaCached: null, distQ: null, distCached: null,
             // 1.16.8: route-identity key for the stopped-ETA freeze (GPS wander
@@ -471,7 +475,20 @@
                             distTxt = rKm2 !== null ? rKm2.toFixed(1) + ' KM' : '-- KM';
                             _trackingEtaKeys.distCached = distTxt;
                         }
-                        if (_trackingEtaKeys.dist !== distTxt) { _trackingEtaKeys.dist = distTxt; const el=_te.dist; if(el) el.textContent=distTxt; }
+                        if (_trackingEtaKeys.dist !== distTxt) {
+                            _trackingEtaKeys.dist = distTxt;
+                            const el = _te.dist;
+                            if (el) {
+                                el.textContent = distTxt;
+                                // 1.17.14: one-shot opacity dip on change (compositor-only,
+                                // 160 ms). Change-gated, so no per-frame work; reduced-motion
+                                // users get the plain text swap.
+                                if (!_reduceMotionMQ.matches && el.animate) {
+                                    if (_distAnim) _distAnim.cancel();
+                                    _distAnim = el.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+                                }
+                            }
+                        }
                         // FIX (P2): quantize minutes BEFORE the Date/ICU build —
                         // the old code ran `new Date` + toLocaleTimeString (+ a
                         // fresh options literal) 60x/s for a string that flips

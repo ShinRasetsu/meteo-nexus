@@ -180,10 +180,12 @@ them for instant render on every later boot. -->
            the re-lock path adds it right before applyTacticalMode, then both
            remove it before the live heading-follow drive resumes. */
         #hud-map.hud-rotating { transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1); }
-        .hud-moving .user-dot { opacity: 0 !important; transform: scale(0.5) !important; }
-        .hud-moving .user-arrow { opacity: 1 !important; transform: scale(1) !important; }
-        .hud-idle .user-dot { opacity: 1 !important; transform: scale(1) !important; }
-        .hud-idle .user-arrow { opacity: 0 !important; transform: scale(0.5) !important; }
+        /* 1.17.14 (marker verifier, runtime-proven): Tailwind v4 drives the
+           independent `scale` property, which `transform: scale()` cannot
+           override - the moving arrow painted at HALF size (14px not 28px).
+           Dot = permanent position anchor; arrow = moving-only heading. */
+        .hud-moving .user-arrow { opacity: 1 !important; scale: 1 !important; }
+        .hud-idle .user-arrow { opacity: 0 !important; scale: 0.5 !important; }
 
         /* Modern Web Guidance (motion guide): no `transition-all`; list exactly
            what changes. Keeps non-motion + visual transitions; `filter` retained
@@ -522,6 +524,14 @@ them for instant render on every later boot. -->
             #custom-modal > div, #fuel-settings-modal > div, #magcal-modal > div {
                 animation: none !important;
             }
+            /* 1.17.14: the micro-motion set joins the same kill list. */
+            #radar-legend, #zoom-scale-chip, #tracking-eta-bar,
+            #sec-telemetry.section-fullscreen, #sec-map.section-fullscreen, #sec-intel.section-fullscreen {
+                animation: none !important;
+            }
+            #tactical-btn, #radar-overlay-btn, #magcal-btn {
+                transition: none !important; transform: none !important;
+            }
         }
         /* 1.16.7 (modal entrance): the three app modals previously snapped in
            with a bare hidden-class toggle (showAppModal only removed 'hidden'
@@ -535,6 +545,30 @@ them for instant render on every later boot. -->
         @keyframes _modalPanelIn { from { opacity: 0; transform: scale(0.96) translateY(10px); } to { opacity: 1; transform: none; } }
         #custom-modal:not(.hidden), #fuel-settings-modal:not(.hidden), #magcal-modal:not(.hidden) { animation: _modalRootIn 0.16s ease-out; }
         #custom-modal:not(.hidden) > div, #fuel-settings-modal:not(.hidden) > div, #magcal-modal:not(.hidden) > div { animation: _modalPanelIn 0.2s ease-out; }
+        /* 1.17.14 (motion review, verified): compositor-only micro-motion.
+           Every rule is one-shot or interaction-state, opacity/transform only,
+           and registered in the reduced-motion block above. None touches a rAF
+           writer; none changes a fixture golden (each target is hidden or
+           animation-disabled in the 8 captured states). */
+        @keyframes _radarLegendIn { from { opacity: 0; } to { opacity: 1; } }
+        #radar-legend:not(.hidden) { animation: _radarLegendIn 0.18s ease-out; }
+        @keyframes _zoomChipIn { from { opacity: 0; } to { opacity: 1; } }
+        #zoom-scale-chip:not(.hidden) { animation: _zoomChipIn 0.12s ease-out; }
+        @keyframes _etaBarIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+        #tracking-eta-bar:not(.hidden) { animation: _etaBarIn 0.16s ease-out; }
+        @keyframes _sectionFocusIn { from { opacity: 0; } to { opacity: 1; } }
+        #sec-telemetry.section-fullscreen, #sec-map.section-fullscreen, #sec-intel.section-fullscreen { animation: _sectionFocusIn 0.12s ease-out; }
+        /* Interaction spring on the map button stack (replaces transition-all;
+           press shrinks, hover grows, so the 48px hit floor only shrinks during
+           the press itself). */
+        #tactical-btn, #radar-overlay-btn, #magcal-btn {
+            transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease,
+                        border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        #tactical-btn:active, #radar-overlay-btn:active, #magcal-btn:active { transform: scale(0.94); }
+        @media (hover: hover) {
+            #tactical-btn:hover, #radar-overlay-btn:hover, #magcal-btn:hover { transform: scale(1.05); }
+        }
         /* AERO-VECTOR: the radar card is DOM-nested inside main-grid but owns an
          INDEPENDENT focus mode (radar-expand-btn). Excluded from Local-Telemetry
          fullscreen unless it is itself fullscreen — focusing telemetry no longer

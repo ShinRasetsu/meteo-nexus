@@ -13,6 +13,12 @@ structure; hunters probe MEANING. They are an E6 Judgement instrument
 - The user asks to "audit the whole project" or "check every perspective".
 - A release-class change touches many subsystems at once.
 - Before a major bump, as an extra pair of eyes beyond the pipeline.
+- **Default for any non-trivial audit, per user direction (2026-12-11):**
+  independence is the point. Even when the orchestrator believes it can
+  settle a question alone, a fresh-context perspective is dispatched anyway -
+  self-audit alone is the exception, not the rule. Different perspectives
+  understand the problem more deeply; the orchestrator's own conclusion is
+  just one of the inputs.
 
 Hunters never replace the mandatory pipeline (AGENTS.md sec 3). Run both.
 

@@ -118,6 +118,41 @@ If any of these fails, the change is broken — regardless of what `npm test` or
 
 ---
 
+## 1.17.14 — 2026-12-11 (patch: three-lens verifier round + micro-motion)
+
+### Bump rationale
+
+Patch bump 1.17.13 → 1.17.14. User asked for multiple perspectives on three follow-up lenses (marker visibility, slow-turn heading jitter, UI liveliness); three read-only fresh-context verifiers ran while the orchestrator did its own independent sweep, and every verdict was hand-checked before applying. `APP_CACHE` **v52 → v53**.
+
+### The three lenses
+
+1. **Marker visibility** (user: "dot and arrow when moving not showing") — verifier verdict: DEFECT (partial). No state has BOTH invisible (the literal report is not reproducible), but the moving arrow painted at **HALF its designed size**: Tailwind v4 drives the independent `scale` property, which the old `transform: scale(1) !important` cannot override (measured 14 px instead of 28 px). Fixed: the overrides now use `scale`, and the dot is a permanent position anchor (arrow = moving-only heading). Runtime-proven by the verifier via injection.
+2. **Heading jitter on slow turns** — verifier verdict: DEFECT (inherent + avoidable parts). Ranked causes with numbers: the 1 Hz target vs the 250/600 ms lerp gives a ~5× velocity pulse per fix (inherent to 1 Hz GPS); magnetometer noise is sampled at 1 Hz below the COG gate (avoidable, needs a restructure); 0.5° map quantization = 1.7-4 px steps at the 150% map size. NOT applied: the proposed rotation-transition fix would change the documented drag-compensation contract and add phone-GPU cost with no device proof; the mag restructure is its own round. Recorded, not silently dropped.
+3. **Liveliness** (user asked for suggestions; verifier graded each) — APPLIED: spring press/hover on the map button stack (replacing transition-all), radar-legend fade-in, zoom-chip fade-in, ETA-bar entrance (once per route), section-focus fade (opacity only, resize paths unaffected), one-shot opacity dip on tracking-distance changes, one-shot verdict-flip glow (both WAAPI, change-gated, reduced-motion guarded, all registered in the single kill block). REJECTED with reasons: speed-digit roll (restructures a pinned fluidity liveId), glance-strip rain flash (the strip is permanently hidden), radar-chip sweep (continuous animation on a driving HUD).
+
+### Defects the verifiers caught in the orchestrator's own work (recorded honestly)
+
+- The in-progress 1.17.14 tree was **non-bootable**: `_reduceMotionMQ` was declared in BOTH 24-visual-loop.js and 40-render-telemetry.js, which share one concatenated scope → duplicate `const` SyntaxError. The marker verifier ran against the working tree and caught it before release. Fixed: ONE declaration in 18-state-store.js, reused by both fragments.
+- My first `isOpenNow` interpretation blamed a flaky test. Deeper probe showed a REAL app bug: `getOpenState` fell back to **UTC** wall time when the feed has no `tzOffset` (all Caltex text-hours rows), so a 06:00-22:00 Caltex station read CLOSED every morning in UTC+8. Fixed: fall back to the DEVICE offset. The unit fixture that exposed it was also made clock-independent (§1.6 revised, rationale in-line).
+
+### Files touched
+
+`VERSION` → 1.17.14 · `package.json` · `sw.js` (APP_CACHE v53) · `src/index.template.html` (micro-motion CSS + kill block + marker scale contract) · `src/app/18-state-store.js` (shared reduced-motion guard) · `src/app/24-visual-loop.js` (distance dip, marker-scoped heading kept) · `src/app/40-render-telemetry.js` (verdict glow) · `fuel-stations.js` (device-offset fallback) · `src/app/manifest.json` (byte pin 801576) · `index.html` (generated, 896,260 bytes sha256 `86a517e0c3219b01`) · `tests/unit/fuel-stations.test.mjs` (1 guard consciously REVISED per §1.6) · `tests/sanity.test.js` (APP_CACHE guards revised + 7 new motion pins) · `AUDIT-HUNTERS.md` (independence-is-the-point rule) · `AGENTS.md` §11 · `HISTORY.md` (this chapter).
+
+### Gates + evidence
+
+lint 0 · sanity **678/678** · unit **66/66** · 11 scanners · verify 35/35 · precheck · unified 40 + Perfection · Playwright **18/18** (8 axe states, 8 pixel goldens unchanged, memory fixture bounded).
+
+### Blind spots considered (§8)
+
+The shared-scope duplicate-const class is exactly what E2 was built for, yet it reached the working tree before the final extract ran in this round - the lesson is to run `audit:extract` after EVERY fragment edit, not once per batch. Motion additions are one-shot/interaction-only, compositor-friendly, reduced-motion-registered, and outside every rAF writer. The heading-jitter causes remain device-unproven at the perceptibility level. At-rest position data and the public-history coordinates remain open items from the security sweep pending a user decision.
+
+### PENDING (user device)
+
+Real-drive check of the moving arrow size, the slow-turn feel, and the Caltex open-now filter in the morning; second-boot v53 update path.
+
+---
+
 ## 1.17.13 — 2026-12-10 (patch: five-perspective hunter sweep — 14 verified fixes)
 
 ### Bump rationale

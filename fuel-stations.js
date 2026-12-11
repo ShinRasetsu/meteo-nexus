@@ -359,7 +359,13 @@ export function getOpenState(station, brand, now = Date.now()) {
     return { known: false, open: false, label: 'HOURS UNKNOWN' };
   }
   // Station-local wall time from the feed's tz_offset seconds (UTC-based getUTC*).
-  const d = new Date(now + (Number(hours.tzOffset) || 0) * 1000);
+  // 1.17.14: fall back to the DEVICE's offset when the feed has none. The
+  // Caltex text-hours feed carries no tz, so the old UTC fallback judged
+  // "06:00-22:00" as CLOSED every morning in UTC+8 (the driver is local to
+  // the stations; device local is the honest default).
+  const _tzFeed = Number(hours.tzOffset);
+  const _tzOff = Number.isFinite(_tzFeed) ? _tzFeed : -new Date(now).getTimezoneOffset() * 60;
+  const d = new Date(now + _tzOff * 1000);
   const day = d.getUTCDay(), mins = d.getUTCHours() * 60 + d.getUTCMinutes();
   const open = intervals.some(iv => (!iv.days || iv.days.has(day)) && mins >= iv.start &&
                                     (mins < iv.end || iv.end === 1440));

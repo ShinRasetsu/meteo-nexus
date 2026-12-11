@@ -716,7 +716,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v52'", "sw.js APP_CACHE v52 — 1.17.13 a11y + security sweep fixes (consciously revised per §1.6: v51 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v53'", "sw.js APP_CACHE v53 — 1.17.14 micro-motion + marker-scale + fuel-hours tz fixes (consciously revised per §1.6: v52 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 
 // ---------------------------------------------------------------------------
@@ -871,7 +871,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v52", "sw.js 1.17.13: APP_CACHE v52 — the a11y/security shell needs a new cache key or the deployed v51 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v53", "sw.js 1.17.14: APP_CACHE v53 — the motion/marker/tz shell needs a new cache key or the deployed v52 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1301,6 +1301,14 @@ assertIncludes(html, "const effHeading = _dm.heading;", "1.17.11: effective head
 assertIncludes(html, "const effSpeed = _dm.speed;", "1.17.11: effective speed feeds the glitch gate + EMA");
 assertIncludes(html, "_cogOrigin: null,", "1.17.11: moving origin pre-declared (hidden-class doctrine)");
 assertIncludes(html, "fastDistance(origin.lat, origin.lon, fix.lat, fix.lon) >= 100", "1.17.11: derived course needs a 100 m baseline (noise cannot swing it)");
+// 1.17.14: compositor-only micro-motion (motion review, verified).
+assertIncludes(html, "animation: _radarLegendIn 0.18s ease-out;", "1.17.14: radar legend fades in on show (opacity only - screen-locked contract untouched)");
+assertIncludes(html, "animation: _zoomChipIn 0.12s ease-out;", "1.17.14: zoom chip fades in");
+assertIncludes(html, "animation: _etaBarIn 0.16s ease-out;", "1.17.14: ETA bar slides in once per route start");
+assertIncludes(html, "animation: _sectionFocusIn 0.12s ease-out;", "1.17.14: section focus fades in (opacity only - resize paths still measure correctly)");
+assertIncludes(html, "transform: scale(0.94);", "1.17.14: map buttons spring on press");
+assertIncludes(html, "_distAnim = el.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }]", "1.17.14: distance dip only on change (WAAPI, reduced-motion guarded)");
+assertIncludes(html, "DOM.statusText.animate(", "1.17.14: verdict-flip glow is one-shot at fetch cadence");
 // 1.17.12: full-project audit (E6) fixes.
 assertIncludes(html, "const _bw = bmp.width, _bh = bmp.height;", "1.17.12: route-radar tile size captured BEFORE bmp.close() (getImageData threw for every tile)");
 assertIncludes(html, "const sanitizeAttr = (str) =>", "1.17.12: attribute-context escaper exists (sanitizeHTML never escapes quotes)");

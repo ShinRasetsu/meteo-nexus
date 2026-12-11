@@ -1,6 +1,9 @@
         // --- RENDER TELEMETRY UI ---
         // CHANGED: 3-tier health badges, ensemble-driven agree color, temp spread, code badge,
         // status branches on classifyWetness() string instead of raw vote count.
+        // 1.17.14 (motion review): _reduceMotionMQ lives in 18-state-store.js
+        // (single declaration across the concatenated scope).
+        let _lastVerdictLabel = null;
         async function renderTelemetryUI(data, isOffline) {
             // Modern Web Guidance (js guide, "Do break up long tasks"): the health-badge
             // loop + metric writes below are the largest synchronous spans on the
@@ -357,6 +360,19 @@
             // Reset the haptic rising-edge latch whenever we are NOT in the RAIN NOW
             // branch, so the next dry→raining transition rearms the vibration pulse.
             if (!isRainingNow) window.__lastRainPulseState = false;
+            // 1.17.14 (motion review, verified): one-shot glow when the verdict
+            // LABEL flips (edge-keyed on the label, not the tone). Runs at fetch
+            // cadence only; text-shadow is paint-only on one element.
+            if (DOM.statusText) {
+                const _vl = DOM.statusText.textContent;
+                if (_lastVerdictLabel !== null && _vl !== _lastVerdictLabel &&
+                    !_reduceMotionMQ.matches && DOM.statusText.animate) {
+                    DOM.statusText.animate(
+                        [{ textShadow: '0 0 0 transparent' }, { textShadow: '0 0 18px currentColor' }, { textShadow: '0 0 0 transparent' }],
+                        { duration: 600, easing: 'ease-out' });
+                }
+                _lastVerdictLabel = _vl;
+            }
 
             if (isOffline) {
                 updateText(DOM.weatherDesc, "OFFLINE: RTC INTERPOLATION");

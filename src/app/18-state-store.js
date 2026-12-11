@@ -87,6 +87,13 @@
             return _fuelStationsModule;
         }
 
+        // 1.17.14 (motion review): boot-time reduced-motion guard for WAAPI
+        // one-shots (WAAPI ignores the CSS media query). Declared ONCE here -
+        // the fragments share one concatenated scope, so per-fragment copies
+        // would be a duplicate-const SyntaxError (caught by the marker
+        // verifier before release).
+        const _reduceMotionMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
         function fastDistance(lat1, lon1, lat2, lon2) {
             const p = 0.017453292519943295;
             const c = Math.cos;
