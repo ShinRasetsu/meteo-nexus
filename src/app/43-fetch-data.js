@@ -15,8 +15,9 @@
             // still doubles work — coalescing all concurrent callers onto the same
             // in-flight promise preserves the observable outcome (one
             // processTelemetryPayload run) while letting each caller await the same result.
-            if (_fetchInFlight) return _fetchInFlight;
-            _fetchInFlight = (async () => {
+            const fetchKey = `${Number(lat).toFixed(5)}|${Number(lon).toFixed(5)}|${skipReverseGeo ? 1 : 0}`;
+            if (_fetchInFlight && _fetchInFlight.key === fetchKey) return _fetchInFlight.promise;
+            const fetchRun = (async () => {
                 try {
                     // 1.17.12: lastHudLat/lastHudLon are NOT stamped here anymore
                     // (audit finding, verified). They are the GPS watch's
@@ -515,9 +516,10 @@
                 } finally {
                     // Release the single-flight latch — the next caller may
                     // re-enter with a different lat/lon (e.g. user moved > 5 km).
-                    _fetchInFlight = null;
+                    if (_fetchInFlight && _fetchInFlight.promise === fetchRun) _fetchInFlight = null;
                 }
             })();
-            return _fetchInFlight;
+            _fetchInFlight = { key: fetchKey, promise: fetchRun };
+            return fetchRun;
         }
 

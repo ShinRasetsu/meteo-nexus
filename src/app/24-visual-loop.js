@@ -127,10 +127,14 @@
                 state._smoothLoopActive = false;
                 return;
             }
-            requestAnimationFrame(smoothVisualsLoop);
+            // Reschedule only while live work remains. The stationary/idle
+            // pre-exit below stops the loop; GPS fixes re-arm it on new motion.
             const dt = Math.min(time - lastVisualFrameTime, 32);
             lastVisualFrameTime = time;
-            if (!state.mapObj || !state.autoCoords) return;
+            if (!state.mapObj || !state.autoCoords) {
+                state._smoothLoopActive = false;
+                return;
+            }
             if (state.rawSensorHeading !== null) triggerRenderPipeline();
 
             // Cheap stationary pre-exit. Compass can still drift while stopped, so
@@ -162,6 +166,7 @@
                 // while parked, the exact battery cost this exit saves.
                 if (state.visual.heading !== null &&
                     Math.abs(((_rotTarget - state.visual.heading) % 360 + 540) % 360 - 180) <= 0.5) {
+                    state._smoothLoopActive = false;
                     return;
                 }
             }
@@ -308,6 +313,8 @@
                         state.lastCssHeading = cssRotRounded;
                     }
                 }
+                state._smoothLoopActive = true;
+                requestAnimationFrame(smoothVisualsLoop);
             }
             // PERF-4/PERF-11: same discretization for the --user-heading CSS var.
             // Pre-declared numeric state fields eliminate the `|| 0` coercion.

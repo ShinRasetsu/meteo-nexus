@@ -449,6 +449,8 @@
                     dialScaler.style.marginTop = '';
                     dialScaler.style.marginBottom = '';
                     expandBtn.innerHTML = '<i class="fa-solid fa-expand text-base"></i>';
+                    expandBtn.setAttribute('aria-expanded', 'false');
+                    expandBtn.setAttribute('aria-label', 'Expand Aero HUD');
                     document.body.classList.remove('overflow-hidden');
                 };
                 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') exitAeroFocus(); });

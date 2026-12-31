@@ -720,8 +720,16 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v54'", "sw.js APP_CACHE v54 — 1.17.15 radar capability gate (consciously revised per §1.6: v53 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v55'", "sw.js APP_CACHE v55 — radar/security audit follow-up (consciously revised per §1.6: v54 is already on deployed clients, so the corrected shell needs a NEW cache key)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
+assertIncludes(swSrc, "url.hostname === 'tile.openstreetmap.org'", "sw.js exact tile hostname allowlist prevents lookalike hosts");
+assertIncludes(swSrc, "url.hostname === 'api.open-meteo.com'", "sw.js exact API hostname allowlist prevents cache poisoning lookalikes");
+assertIncludes(html, "const fetchKey = `${Number(lat).toFixed(5)}|${Number(lon).toFixed(5)}", "fetchData coalesces only matching coordinates, not unrelated concurrent locations");
+assertIncludes(html, "const radarFrameAge = _rd && Number.isFinite(_rd.frameTime)", "radar verdict rejects future timestamps and non-finite radar frames");
+assertIncludes(html, "if (!this._finiteNumber(v)) continue;", "ensemble model aggregation excludes NaN and Infinity values");
+assertIncludes(html, "const sentinelDead = false;", "zero-precipitation ensemble arrays remain valid clear forecasts");
+assertIncludes(html, "temperature_2m:     blendNow.value !== null ? blendNow.value : null", "offline normalization does not fabricate zero-temperature observations");
+assertIncludes(html, "'noopener,noreferrer'", "external navigation uses noopener/noreferrer protections");
 
 // ---------------------------------------------------------------------------
 // MCP tooling doctrine retention (AGENTS.md §12 + opencode.json mcp block)
@@ -875,7 +883,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v54", "sw.js 1.17.15: APP_CACHE v54 — the radar-capability shell needs a new cache key or the deployed v53 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v55", "sw.js audit follow-up: APP_CACHE v55 — the corrected shell needs a new cache key or the deployed v54 shell never updates");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1129,7 +1137,7 @@ assertIncludes(html, "radarStatus: document.getElementById('radar-status')", "1.
 assertIncludes(html, "function syncRadarStatus()", "1.17.8: status writer keyed on the pin sample");
 assertIncludes(html, "RADAR CLEAR · NO ECHO AT PIN", "1.17.8: explicit clear state — no echo is a measurement, not a broken button");
 assertIncludes(html, "RADAR · STALE — ABSTAINED", "1.17.8: stale sample can never print CLEAR (verdict freshness mirrored)");
-assertIncludes(html, "(Date.now() - r.frameTime * 1000) < 15 * 60 * 1000", "1.17.8: status uses the verdict's 15-min frame bound");
+assertIncludes(html, "frameAge >= 0 && frameAge < 15 * 60 * 1000", "1.17.8: status uses the future-safe 15-min frame bound");
 assertIncludes(html, "fastDistance(state.autoCoords.lat, state.autoCoords.lon, r.lat, r.lon) <= 5000", "1.17.8: status uses the verdict's 5-km displacement bound");
 assertIncludes(html, "syncRadarStatus(); // 1.17.8: badge must follow the restored sample", "1.17.8: restored/offline samples update the badge too (two paths pinned)");
 // B2 — the temperature band previously lived on a HIDDEN axis with no scale

@@ -304,9 +304,9 @@
                         const btn = popupContent.querySelector('.set-pitstop-btn');
                         if (btn) btn.onclick = () => { marker.closePopup(); this.setPitstopRoute(station); };
                         const offBtn = popupContent.querySelector('.verify-official-btn');
-                        if (offBtn) offBtn.onclick = () => { window.open(BRAND_LINKS[this.getConfig().brand] || "https://www.google.com/search?q=" + encodeURIComponent(this.getConfig().brand + " gas station locator"), '_blank'); };
+                        if (offBtn) offBtn.onclick = () => { window.open(BRAND_LINKS[this.getConfig().brand] || "https://www.google.com/search?q=" + encodeURIComponent(this.getConfig().brand + " gas station locator"), '_blank', 'noopener,noreferrer'); };
                         const gmapsBtn = popupContent.querySelector('.verify-gmaps-btn');
-                        if (gmapsBtn) gmapsBtn.onclick = () => { window.open(`https://www.google.com/maps/search/${encodeURIComponent(station.name)}+Gas+Station/@${station.lat},${station.lon},17z`, '_blank'); };
+                        if (gmapsBtn) gmapsBtn.onclick = () => { window.open(`https://www.google.com/maps/search/${encodeURIComponent(station.name)}+Gas+Station/@${station.lat},${station.lon},17z`, '_blank', 'noopener,noreferrer'); };
                         state.fuelMarkers.push(marker);
                     });
 
@@ -475,7 +475,7 @@
                 const officialBtn = document.getElementById('btn-official-locator');
                 if (officialBtn) officialBtn.addEventListener('click', () => { 
                     const currentBrand = DOM.fuel.brand.value; 
-                    window.open(BRAND_LINKS[currentBrand] || "https://www.google.com/search?q=" + encodeURIComponent(currentBrand + " gas station locator Philippines"), '_blank'); 
+                    window.open(BRAND_LINKS[currentBrand] || "https://www.google.com/search?q=" + encodeURIComponent(currentBrand + " gas station locator Philippines"), '_blank', 'noopener,noreferrer');
                 });
                 
                 // Save button

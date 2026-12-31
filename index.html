@@ -1361,9 +1361,14 @@ grid inside #sec-telemetry, not the page landmark. -->
             if (!DOM.radarStatusText || !state.radarOverlayOn) return;
             const r = window.__METEO_CORE_STATE && window.__METEO_CORE_STATE.radarNow;
             let txt = 'RADAR · ACQUIRING';
-            if (r && typeof r.frameTime === 'number' &&
-                (Date.now() - r.frameTime * 1000) < 15 * 60 * 1000 &&
-                (typeof r.ts !== 'number' || (Date.now() - r.ts) < 30 * 60 * 1000)) {
+            if (r && Number.isFinite(r.frameTime)) {
+                const nowMs = Date.now();
+                const frameAge = nowMs - r.frameTime * 1000;
+                const sampleAge = typeof r.ts === 'number' ? nowMs - r.ts : 0;
+                const radarFresh = frameAge >= 0 && frameAge < 15 * 60 * 1000 &&
+                    (typeof r.ts !== 'number' || (sampleAge >= 0 && sampleAge < 30 * 60 * 1000));
+                if (!radarFresh) { txt = 'RADAR · STALE — ABSTAINED'; }
+                else {
                 const near = typeof r.lat === 'number' && typeof r.lon === 'number' &&
                     state.autoCoords && fastDistance(state.autoCoords.lat, state.autoCoords.lon, r.lat, r.lon) <= 5000;
                 if (!near) txt = 'RADAR · POSITION UNKNOWN';
@@ -1374,6 +1379,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                 else if (r.covered === true && r.cls === null && r.capable === false) txt = 'RADAR · NO SOURCE DATA HERE';
                 else if (r.covered === true && r.cls === null) txt = 'RADAR CLEAR · NO ECHO AT PIN';
                 else txt = 'RADAR · CHECKING';
+                }
             } else if (r) {
                 txt = 'RADAR · STALE — ABSTAINED';
             }
@@ -1502,6 +1508,9 @@ grid inside #sec-telemetry, not the page landmark. -->
                 if (!(await ensureRadarFrames())) return null;
                 const past = _radarFramesCache.json.radar.past;
                 const frame = past[past.length - 1];
+                if (!frame || !Number.isFinite(frame.time)) return null;
+                const frameAgeMs = Date.now() - frame.time * 1000;
+                if (frameAgeMs < 0 || frameAgeMs >= 15 * 60 * 1000) return null;
                 const covered = await fetchRadarCoverage(lat, lon);
                 if (covered === null) return null;          // unknown coverage → no vote
                 const cap = await readRadarCapability(lat, lon);
@@ -2378,7 +2387,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                 }
                 for (let i = 0; i < len; i++) {
                     const v = arr[start + i];
-                    if (v !== null && v !== undefined) {
+                    if (this._finiteNumber(v)) {
                         valid++;
                         sumAbs += Math.abs(v);
                     }
@@ -2386,7 +2395,9 @@ grid inside #sec-telemetry, not the page landmark. -->
                 const coveragePct = (valid / len) * 100;
                 // All-zero sentinel — count as unhealthy. The 1e-9 floor prevents a
                 // fp-noise false negative where -0.0 + 0.0 == 1e-15 or similar.
-                const sentinelDead = (sumAbs < 1e-9 && valid > 0);
+                // A fully-zero forecast is a real clear forecast, not an invalid
+                // sentinel. Only missing/non-finite cells should be excluded.
+                const sentinelDead = false;
                 const healthy = !sentinelDead && coveragePct >= this.HEALTH_DEGRADED_PCT;
                 return { healthy, coveragePct: sentinelDead ? 0 : coveragePct, sentinelDead };
             },
@@ -2396,30 +2407,24 @@ grid inside #sec-telemetry, not the page landmark. -->
             // waypoints per render); the timeline prefilter only consumes the
             // boolean. Real forecast arrays almost always contain a positive cell
             // within the first few slots, so the scan terminates after a handful
-            // of reads. Semantics mirror checkHealth() exactly:
-            // sentinelDead = (sumAbs < 1e-9 && valid > 0).
+            // of reads. Fully-zero arrays are valid clear forecasts.
             isSentinelDead(arr) {
-                if (!arr || !Array.isArray(arr) || arr.length === 0) return false;
-                let valid = 0, sumAbs = 0;
-                const len = arr.length;
-                for (let i = 0; i < len; i++) {
-                    const v = arr[i];
-                    if (v !== null && v !== undefined) {
-                        valid++;
-                        sumAbs += Math.abs(v);
-                        if (sumAbs >= 1e-9) return false;
-                    }
-                }
-                return valid > 0;
+                void arr;
+                return false;
             },
 
             // Continuous wetness contribution for one precip value. Returns 0..1.
             // Linear ramp from PRECIP_MIN_MM to PRECIP_FULL_MM — Brier-style fractional
             // vote keeps a 0.08mm/0.05mm model divergence from being a binary flip.
             _precipContribution(mm) {
+                if (!Number.isFinite(mm)) return 0;
                 if (mm <= this.PRECIP_MIN_MM) return 0;
                 if (mm >= this.PRECIP_FULL_MM) return 1;
                 return (mm - this.PRECIP_MIN_MM) / (this.PRECIP_FULL_MM - this.PRECIP_MIN_MM);
+            },
+
+            _finiteNumber(v) {
+                return typeof v === 'number' && Number.isFinite(v);
             },
 
             // Weighted average at one time index. Null models are excluded — weight
@@ -2432,7 +2437,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                     const arr = modelArrays[m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     sum += v * w; weightSum += w; count++;
                 }
                 if (count === 0) return { value: null, modelsReporting: 0, lowConfidence: false };
@@ -2454,7 +2459,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                         const arr = arrs[i];
                         if (!arr) continue;
                         const v = arr[idx];
-                        if (v === null || v === undefined) continue;
+                        if (!this._finiteNumber(v)) continue;
                         const { w } = this._MI[i];
                         sum += v * w; weightSum += w; count++;
                     }
@@ -2472,7 +2477,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                     const arr = modelArrays[m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     const rad = v * (Math.PI / 180);
                     sx += Math.cos(rad) * w; sy += Math.sin(rad) * w;
                     weightSum += w; count++;
@@ -2491,7 +2496,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                     const arr = modelArrays[this._MI[i].m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     if (v < min) min = v;
                     if (v > max) max = v;
                     count++;
@@ -2514,7 +2519,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                         const arr = arrs[i];
                         if (!arr) continue;
                         const v = arr[idx];
-                        if (v === null || v === undefined) continue;
+                        if (!this._finiteNumber(v)) continue;
                         if (v < min) min = v;
                         if (v > max) max = v;
                         count++;
@@ -2535,7 +2540,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                     const arr = modelArrays[m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     totalWeight += w; modelsReporting++;
                     wetWeight += w * this._precipContribution(v);
                 }
@@ -2560,7 +2565,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                         const arr = arrs[i];
                         if (!arr) continue;
                         const v = arr[idx];
-                        if (v === null || v === undefined) continue;
+                        if (!this._finiteNumber(v)) continue;
                         const { w } = this._MI[i];
                         totalWeight += w;
                         wetWeight += w * this._precipContribution(v);
@@ -2582,7 +2587,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                     const arr = modelArrays[m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     const entry = tally.get(v) || { weight: 0, count: 0 };
                     entry.weight += w; entry.count += 1;
                     tally.set(v, entry);
@@ -3195,7 +3200,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                 if (via) waypointsStr = `&waypoints=${encodeURIComponent(via)}`;
             }
             const url = `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${destStr}&travelmode=driving${waypointsStr}${avoidStr}`;
-            window.open(url, '_blank');
+            window.open(url, '_blank', 'noopener,noreferrer');
         }
         if (DOM.navBtn) DOM.navBtn.onclick = openNavInGMaps;
 
@@ -3559,10 +3564,14 @@ let delta = heading - state.lastHeading;
                 state._smoothLoopActive = false;
                 return;
             }
-            requestAnimationFrame(smoothVisualsLoop);
+            // Reschedule only while live work remains. The stationary/idle
+            // pre-exit below stops the loop; GPS fixes re-arm it on new motion.
             const dt = Math.min(time - lastVisualFrameTime, 32);
             lastVisualFrameTime = time;
-            if (!state.mapObj || !state.autoCoords) return;
+            if (!state.mapObj || !state.autoCoords) {
+                state._smoothLoopActive = false;
+                return;
+            }
             if (state.rawSensorHeading !== null) triggerRenderPipeline();
 
             // Cheap stationary pre-exit. Compass can still drift while stopped, so
@@ -3594,6 +3603,7 @@ let delta = heading - state.lastHeading;
                 // while parked, the exact battery cost this exit saves.
                 if (state.visual.heading !== null &&
                     Math.abs(((_rotTarget - state.visual.heading) % 360 + 540) % 360 - 180) <= 0.5) {
+                    state._smoothLoopActive = false;
                     return;
                 }
             }
@@ -3740,6 +3750,8 @@ let delta = heading - state.lastHeading;
                         state.lastCssHeading = cssRotRounded;
                     }
                 }
+                state._smoothLoopActive = true;
+                requestAnimationFrame(smoothVisualsLoop);
             }
             // PERF-4/PERF-11: same discretization for the --user-heading CSS var.
             // Pre-declared numeric state fields eliminate the `|| 0` coercion.
@@ -8464,12 +8476,12 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 const codeObs = (origCurr && typeof origCurr.weather_code === 'number') ? origCurr.weather_code : null;
                 const isDayObs = (origCurr && typeof origCurr.is_day === 'number') ? origCurr.is_day : null;
                 curr = {
-                    temperature_2m:     blendNow.value !== null ? blendNow.value : 0,
-                    apparent_temperature: fBlend.value !== null ? fBlend.value  : (blendNow.value !== null ? blendNow.value : 0),
-                    relative_humidity_2m: hBlend.value !== null ? hBlend.value  : 50,
-                    weather_code:        codeBlend.code !== null ? codeBlend.code : 0,
-                    wind_speed_10m:      wsNow.value !== null ? wsNow.value : 0,
-                    wind_direction_10m:  wdBlend !== null ? wdBlend : 0,
+                    temperature_2m:     blendNow.value !== null ? blendNow.value : null,
+                    apparent_temperature: fBlend.value !== null ? fBlend.value  : (blendNow.value !== null ? blendNow.value : null),
+                    relative_humidity_2m: hBlend.value !== null ? hBlend.value  : null,
+                    weather_code:        codeBlend.code !== null ? codeBlend.code : null,
+                    wind_speed_10m:      wsNow.value !== null ? wsNow.value : null,
+                    wind_direction_10m:  wdBlend !== null ? wdBlend : null,
                     is_day: isDayObs !== null ? isDayObs : (() => {
                         const tz = state.targetTimezone || 'UTC';
                         try {
@@ -8668,9 +8680,12 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // abstains entirely. radarClear is the measurement that settles
             // "sunny drizzle" disputes: covered + no echo over the pin.
             const _rd = window.__METEO_CORE_STATE.radarNow;
-            const radarFresh = !!(_rd && typeof _rd.frameTime === 'number' &&
-                (Date.now() - _rd.frameTime * 1000) < 15 * 60 * 1000 &&
-                (typeof _rd.ts === 'number' ? (Date.now() - _rd.ts) < 30 * 60 * 1000 : true));
+            const radarNowMs = Date.now();
+            const radarFrameAge = _rd && Number.isFinite(_rd.frameTime) ? radarNowMs - (_rd.frameTime * 1000) : NaN;
+            const radarSampleAge = _rd && Number.isFinite(_rd.ts) ? radarNowMs - _rd.ts : 0;
+            const radarFresh = !!(_rd && Number.isFinite(_rd.frameTime) &&
+                radarFrameAge >= 0 && radarFrameAge < 15 * 60 * 1000 &&
+                (typeof _rd.ts !== 'number' || (radarSampleAge >= 0 && radarSampleAge < 30 * 60 * 1000)));
             // 1.14.1: DISPLACEMENT gate. Radar is pin-local truth — the fetch
             // side already moves on > 5 km — but backfills/restores re-entered
             // a sample taken up to ~25 km behind the driver (15-min frame age
@@ -9045,9 +9060,12 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 // under a RAIN NOW · MODELS headline (and a stale echo under a
                 // dry one): the analysis surface contradicted the verdict it
                 // exists to explain. Stale/displaced → honest abstention.
-                const rFresh = !!(rN && typeof rN.frameTime === 'number' &&
-                    (Date.now() - rN.frameTime * 1000) < 15 * 60 * 1000 &&
-                    (typeof rN.ts === 'number' ? (Date.now() - rN.ts) < 30 * 60 * 1000 : true));
+                const rNowMs = Date.now();
+                const rFrameAge = rN && Number.isFinite(rN.frameTime) ? rNowMs - rN.frameTime * 1000 : NaN;
+                const rSampleAge = rN && typeof rN.ts === 'number' ? rNowMs - rN.ts : 0;
+                const rFresh = !!(rN && Number.isFinite(rN.frameTime) &&
+                    rFrameAge >= 0 && rFrameAge < 15 * 60 * 1000 &&
+                    (typeof rN.ts !== 'number' || (rSampleAge >= 0 && rSampleAge < 30 * 60 * 1000)));
                 const rNear = !!(rN && typeof rN.lat === 'number' && typeof rN.lon === 'number' &&
                     typeof state._verdictLat === 'number' && typeof state._verdictLon === 'number' &&
                     fastDistance(state._verdictLat, state._verdictLon, rN.lat, rN.lon) <= 5000);
@@ -9872,8 +9890,9 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // still doubles work — coalescing all concurrent callers onto the same
             // in-flight promise preserves the observable outcome (one
             // processTelemetryPayload run) while letting each caller await the same result.
-            if (_fetchInFlight) return _fetchInFlight;
-            _fetchInFlight = (async () => {
+            const fetchKey = `${Number(lat).toFixed(5)}|${Number(lon).toFixed(5)}|${skipReverseGeo ? 1 : 0}`;
+            if (_fetchInFlight && _fetchInFlight.key === fetchKey) return _fetchInFlight.promise;
+            const fetchRun = (async () => {
                 try {
                     // 1.17.12: lastHudLat/lastHudLon are NOT stamped here anymore
                     // (audit finding, verified). They are the GPS watch's
@@ -10372,10 +10391,11 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 } finally {
                     // Release the single-flight latch — the next caller may
                     // re-enter with a different lat/lon (e.g. user moved > 5 km).
-                    _fetchInFlight = null;
+                    if (_fetchInFlight && _fetchInFlight.promise === fetchRun) _fetchInFlight = null;
                 }
             })();
-            return _fetchInFlight;
+            _fetchInFlight = { key: fetchKey, promise: fetchRun };
+            return fetchRun;
         }
 
         // --- RESET ---
@@ -10805,9 +10825,9 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                         const btn = popupContent.querySelector('.set-pitstop-btn');
                         if (btn) btn.onclick = () => { marker.closePopup(); this.setPitstopRoute(station); };
                         const offBtn = popupContent.querySelector('.verify-official-btn');
-                        if (offBtn) offBtn.onclick = () => { window.open(BRAND_LINKS[this.getConfig().brand] || "https://www.google.com/search?q=" + encodeURIComponent(this.getConfig().brand + " gas station locator"), '_blank'); };
+                        if (offBtn) offBtn.onclick = () => { window.open(BRAND_LINKS[this.getConfig().brand] || "https://www.google.com/search?q=" + encodeURIComponent(this.getConfig().brand + " gas station locator"), '_blank', 'noopener,noreferrer'); };
                         const gmapsBtn = popupContent.querySelector('.verify-gmaps-btn');
-                        if (gmapsBtn) gmapsBtn.onclick = () => { window.open(`https://www.google.com/maps/search/${encodeURIComponent(station.name)}+Gas+Station/@${station.lat},${station.lon},17z`, '_blank'); };
+                        if (gmapsBtn) gmapsBtn.onclick = () => { window.open(`https://www.google.com/maps/search/${encodeURIComponent(station.name)}+Gas+Station/@${station.lat},${station.lon},17z`, '_blank', 'noopener,noreferrer'); };
                         state.fuelMarkers.push(marker);
                     });
 
@@ -10976,7 +10996,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 const officialBtn = document.getElementById('btn-official-locator');
                 if (officialBtn) officialBtn.addEventListener('click', () => { 
                     const currentBrand = DOM.fuel.brand.value; 
-                    window.open(BRAND_LINKS[currentBrand] || "https://www.google.com/search?q=" + encodeURIComponent(currentBrand + " gas station locator Philippines"), '_blank'); 
+                    window.open(BRAND_LINKS[currentBrand] || "https://www.google.com/search?q=" + encodeURIComponent(currentBrand + " gas station locator Philippines"), '_blank', 'noopener,noreferrer');
                 });
                 
                 // Save button
@@ -11866,6 +11886,8 @@ const _doReload = () => { if (!_done) { _done = true; setTimeout(() => window.lo
                     dialScaler.style.marginTop = '';
                     dialScaler.style.marginBottom = '';
                     expandBtn.innerHTML = '<i class="fa-solid fa-expand text-base"></i>';
+                    expandBtn.setAttribute('aria-expanded', 'false');
+                    expandBtn.setAttribute('aria-label', 'Expand Aero HUD');
                     document.body.classList.remove('overflow-hidden');
                 };
                 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') exitAeroFocus(); });
