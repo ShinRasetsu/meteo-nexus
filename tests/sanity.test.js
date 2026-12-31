@@ -720,7 +720,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v55'", "sw.js APP_CACHE v55 — radar/security audit follow-up (consciously revised per §1.6: v54 is already on deployed clients, so the corrected shell needs a NEW cache key)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v56'", "sw.js APP_CACHE v56 — synchronized Drive Mode heading follow-up (consciously revised per §1.6: v55 is already on deployed clients, so the corrected shell needs a NEW cache key)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 assertIncludes(swSrc, "url.hostname === 'tile.openstreetmap.org'", "sw.js exact tile hostname allowlist prevents lookalike hosts");
 assertIncludes(swSrc, "url.hostname === 'api.open-meteo.com'", "sw.js exact API hostname allowlist prevents cache poisoning lookalikes");
@@ -884,7 +884,9 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v55", "sw.js audit follow-up: APP_CACHE v55 — the corrected shell needs a new cache key or the deployed v54 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v56", "sw.js heading-sync follow-up: APP_CACHE v56 — the corrected shell needs a new cache key or deployed v55 clients never update");
+assertIncludes(html, "headingLinkedToMap = true;", "Aero compass links to the map's rendered heading in locked Drive Mode");
+assertIncludes(html, "if (headingLinkedToMap) {\n                        visualHeading = activeHeading;", "Aero does not add a second smoothing delay to the already rate-capped map heading");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
