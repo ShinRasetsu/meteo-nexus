@@ -730,6 +730,7 @@ assertIncludes(html, "if (!this._finiteNumber(v)) continue;", "ensemble model ag
 assertIncludes(html, "const sentinelDead = false;", "zero-precipitation ensemble arrays remain valid clear forecasts");
 assertIncludes(html, "temperature_2m:     blendNow.value !== null ? blendNow.value : null", "offline normalization does not fabricate zero-temperature observations");
 assertIncludes(html, "'noopener,noreferrer'", "external navigation uses noopener/noreferrer protections");
+assertIncludes(html, "state._smoothLoopActive = true;\n            requestAnimationFrame(smoothVisualsLoop);\n        }\n", "visual loop reschedules after all mode-specific work so Map Mode and unlocked states keep heading/telemetry updates");
 
 // ---------------------------------------------------------------------------
 // MCP tooling doctrine retention (AGENTS.md §12 + opencode.json mcp block)

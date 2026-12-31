@@ -313,8 +313,6 @@
                         state.lastCssHeading = cssRotRounded;
                     }
                 }
-                state._smoothLoopActive = true;
-                requestAnimationFrame(smoothVisualsLoop);
             }
             // PERF-4/PERF-11: same discretization for the --user-heading CSS var.
             // Pre-declared numeric state fields eliminate the `|| 0` coercion.
@@ -725,5 +723,7 @@
                     state._lastHeadText = visHeadingInt;
                 }
             }
+            state._smoothLoopActive = true;
+            requestAnimationFrame(smoothVisualsLoop);
         }
 

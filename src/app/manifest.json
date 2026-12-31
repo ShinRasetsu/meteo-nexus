@@ -1,7 +1,7 @@
 {
   "version": 1,
   "token": "/*__APP_MODULE__*/",
-  "expectedModuleBytes": 795500,
+  "expectedModuleBytes": 795492,
   "parts": [
     {
       "file": "00-prologue.js",
