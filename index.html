@@ -339,6 +339,14 @@ them for instant render on every later boot. -->
         #hud-map {
             transform: rotate(calc(-1 * var(--hud-rot, 0deg)));
         }
+        /* Rotation needs extra tile coverage along the viewport's long axis.
+           A uniform 150% overscan left exposed corners on tall phone maps. */
+        @media (orientation: portrait) {
+            #hud-map { width: 220%; height: 135%; top: -17.5%; left: -60%; }
+        }
+        @media (orientation: landscape) {
+            #hud-map { width: 135%; height: 220%; top: -60%; left: -17.5%; }
+        }
         .leaflet-popup-pane,
         .leaflet-upright-pane {
             transform: rotate(var(--hud-rot, 0deg));
@@ -867,7 +875,7 @@ grid inside #sec-telemetry, not the page landmark. -->
             <div id="hud-map" class="absolute top-[-25%] left-[-25%] w-[150%] h-[150%] origin-center"></div>
 
             <!-- 1.17.5: zoom / ground-scale readout. Leaflet's own scale control
-                 lives INSIDE #hud-map, which is 150% oversized and CSS-rotated
+                 lives INSIDE #hud-map, which is overscanned for rotation and CSS-rotated
                  in Drive Mode — rig-measured, its line sits outside the visible
                  map-wrapper and tilts with the map, so it cannot answer "how
                  far am I zoomed?". This chip is a SCREEN-LOCKED sibling of
@@ -878,7 +886,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                  readers. It stays on-demand readable while visible. -->
             <div id="zoom-scale-chip" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[1000] hidden pointer-events-none overlay-safe">
                 <div class="bg-surface-900/90 border border-brand-teal/50 rounded-lg px-2 py-1 shadow-lg backdrop-blur-md font-mono text-[10px] md:text-xs font-bold tracking-widest text-brand-teal">
-                    <span id="zoom-scale-text">Z18 · -- M</span>
+                    <span id="zoom-scale-text">Z19 · -- M</span>
                 </div>
             </div>
             
@@ -6049,9 +6057,9 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
         // it contradicted the documented free-zoom Drive Mode contract
         // (1.12.0): at speed the target fell to z16, so the map zoomed OUT on
         // its own, and a manual overview was overridden after 5 s. Drive Mode
-        // now opens at one close framing and NEVER changes zoom by itself —
+        // now opens one level closer (z19) and NEVER changes zoom by itself —
         // only the driver's gesture or a genuine navigation start moves it.
-        const DRIVE_ENTRY_ZOOM = 18;
+        const DRIVE_ENTRY_ZOOM = 19;
 
         window.applyTacticalMode = function() {
             if (!state.mapObj) return;
@@ -6059,7 +6067,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.isMapLocked = true;
                 if (state.scaleCtrl) state.scaleCtrl.addTo(state.mapObj);
                 // DRIVE MODE — heading-up, GPS-locked, free pinch zoom.
-                // 1.17.5: one close, fixed entry framing (z18). No speed
+                // 1.17.15: one close, fixed entry framing (z19). No speed
                 // ladder, no timed auto-return — zoom is the driver's. The
                 // DRIVE_NORTH_Z threshold still eases rotation to north-up if
                 // the driver zooms well out.
@@ -6391,7 +6399,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // its tiles answered "API KEY REQUIRED" (probe doctrine — caught
             // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
+                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 19,
                 // 1.17.9: detectRetina OFF. Measured 30 tile requests for two
                 // wheel steps at DPR 3 — Leaflet's retina mode requests zoom+1
                 // tiles (4× the fetches) for crispness the driver cannot use at

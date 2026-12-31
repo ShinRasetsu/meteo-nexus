@@ -731,7 +731,7 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v57'", "sw.js APP_CACHE v57 — Google-inspired map controls shell refresh (consciously revised per §1.6: v56 is already on deployed clients)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v58'", "sw.js APP_CACHE v58 — closer Drive Mode map framing shell refresh (consciously revised per §1.6: v57 is already on deployed clients)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 assertIncludes(swSrc, "url.hostname === 'tile.openstreetmap.org'", "sw.js exact tile hostname allowlist prevents lookalike hosts");
 assertIncludes(swSrc, "url.hostname === 'api.open-meteo.com'", "sw.js exact API hostname allowlist prevents cache poisoning lookalikes");
@@ -895,7 +895,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v57", "sw.js map-controls follow-up: APP_CACHE v57 — the corrected shell needs a new cache key or deployed v56 clients never update");
+assertIncludes(swSrc, "meteonexus-app-v58", "sw.js closer map-framing follow-up: APP_CACHE v58 — the corrected shell needs a new cache key or deployed v57 clients never update");
 assertIncludes(html, "headingLinkedToMap = true;", "Aero compass links to the map's rendered heading in locked Drive Mode");
 assertIncludes(html, "if (headingLinkedToMap) {\n                        visualHeading = activeHeading;", "Aero does not add a second smoothing delay to the already rate-capped map heading");
 
@@ -1291,7 +1291,9 @@ assertIncludes(html, "if (state.tacticalMode > 0 && state.isMapLocked) window.ap
 assertIncludes(html, "const MAP_ROT_DEADBAND_DEG = 2.5;", "1.17.3: source-side COG deadband stops the map/arrow chasing GNSS noise");
 assertIncludes(html, "Math.abs(hDelta) <= MAP_ROT_DEADBAND_DEG", "1.17.3: sub-deadband COG fixes are ignored at the source");
 // 1.17.5: close fixed framing kept; the 1.17.4 automatic zoom-out is GONE.
-assertIncludes(html, "const DRIVE_ENTRY_ZOOM = 18;", "1.17.5: Drive Mode opens at one close fixed zoom (no speed ladder)");
+assertIncludes(html, "const DRIVE_ENTRY_ZOOM = 19;", "1.17.15: Drive Mode opens one level closer (no speed ladder)");
+assertIncludes(html, "@media (orientation: portrait) {\n            #hud-map { width: 220%; height: 135%; top: -17.5%; left: -60%; }", "portrait Drive Mode overscans horizontally enough to keep rotated map corners covered");
+assertIncludes(html, "@media (orientation: landscape) {\n            #hud-map { width: 135%; height: 220%; top: -60%; left: -17.5%; }", "landscape Drive Mode overscans vertically enough to keep rotated map corners covered");
 assertIncludes(html, "const targetZoom = DRIVE_ENTRY_ZOOM;", "1.17.5: entry uses the close fixed zoom constant");
 assertIncludes(html, "1.17.4: starting navigation ALWAYS re-frames to the driving", "1.17.5: navigation start still re-frames even when already in Drive Mode");
 assert(!html.includes("armNavZoomReturn") && !html.includes("driveZoomTarget") && !html.includes("_navZoomTimer"), "1.17.5: the auto-zoom-out / auto-return machinery is removed (negative guard)");
@@ -1366,7 +1368,7 @@ assertIncludes(html, "body.night .hud-card .text-gray-400 { color: #d1d5db; }", 
 assert(!/id="zoom-scale-chip"[^>]*aria-live/.test(html), "1.17.13: zoom chip is not a live region (it flooded SR users per pinch step)");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
 // 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
-assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.6: basemap stays keyless OSM standard (the CartoDB swap was rig-rejected: 'API KEY REQUIRED')");
+assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 19,", "1.17.15: closer Drive Mode framing uses native OSM tiles through z19 without switching providers");
 assertIncludes(html, "body.night .leaflet-tile-pane { filter: brightness(0.7) saturate(0.85); }", "1.17.6: night only dims the map gently for glare — road-over-land order preserved");
 assert(!html.includes(".leaflet-tile-pane { filter: invert") && !html.includes(".leaflet-tile-pane{filter:invert"), "1.17.6: the invert(100%) tile-pane rule is gone (it made roads darker than the ground and distorted radar colors)");
 assert(!html.includes("basemaps.cartocdn.com"), "1.17.6: no keywalled CartoDB origin remains in shell, prefetcher, SW, or CSP");

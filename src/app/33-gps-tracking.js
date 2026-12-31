@@ -532,9 +532,9 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
         // it contradicted the documented free-zoom Drive Mode contract
         // (1.12.0): at speed the target fell to z16, so the map zoomed OUT on
         // its own, and a manual overview was overridden after 5 s. Drive Mode
-        // now opens at one close framing and NEVER changes zoom by itself —
+        // now opens one level closer (z19) and NEVER changes zoom by itself —
         // only the driver's gesture or a genuine navigation start moves it.
-        const DRIVE_ENTRY_ZOOM = 18;
+        const DRIVE_ENTRY_ZOOM = 19;
 
         window.applyTacticalMode = function() {
             if (!state.mapObj) return;
@@ -542,7 +542,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.isMapLocked = true;
                 if (state.scaleCtrl) state.scaleCtrl.addTo(state.mapObj);
                 // DRIVE MODE — heading-up, GPS-locked, free pinch zoom.
-                // 1.17.5: one close, fixed entry framing (z18). No speed
+                // 1.17.15: one close, fixed entry framing (z19). No speed
                 // ladder, no timed auto-return — zoom is the driver's. The
                 // DRIVE_NORTH_Z threshold still eases rotation to north-up if
                 // the driver zooms well out.
@@ -874,7 +874,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // its tiles answered "API KEY REQUIRED" (probe doctrine — caught
             // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
+                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 19,
                 // 1.17.9: detectRetina OFF. Measured 30 tile requests for two
                 // wheel steps at DPR 3 — Leaflet's retina mode requests zoom+1
                 // tiles (4× the fetches) for crispness the driver cannot use at
