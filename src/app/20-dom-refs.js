@@ -88,7 +88,7 @@
                 if (via) waypointsStr = `&waypoints=${encodeURIComponent(via)}`;
             }
             const url = `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${destStr}&travelmode=driving${waypointsStr}${avoidStr}`;
-            window.open(url, '_blank');
+            window.open(url, '_blank', 'noopener,noreferrer');
         }
         if (DOM.navBtn) DOM.navBtn.onclick = openNavInGMaps;
 

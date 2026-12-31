@@ -175,9 +175,12 @@
                 // under a RAIN NOW · MODELS headline (and a stale echo under a
                 // dry one): the analysis surface contradicted the verdict it
                 // exists to explain. Stale/displaced → honest abstention.
-                const rFresh = !!(rN && typeof rN.frameTime === 'number' &&
-                    (Date.now() - rN.frameTime * 1000) < 15 * 60 * 1000 &&
-                    (typeof rN.ts === 'number' ? (Date.now() - rN.ts) < 30 * 60 * 1000 : true));
+                const rNowMs = Date.now();
+                const rFrameAge = rN && Number.isFinite(rN.frameTime) ? rNowMs - rN.frameTime * 1000 : NaN;
+                const rSampleAge = rN && typeof rN.ts === 'number' ? rNowMs - rN.ts : 0;
+                const rFresh = !!(rN && Number.isFinite(rN.frameTime) &&
+                    rFrameAge >= 0 && rFrameAge < 15 * 60 * 1000 &&
+                    (typeof rN.ts !== 'number' || (rSampleAge >= 0 && rSampleAge < 30 * 60 * 1000)));
                 const rNear = !!(rN && typeof rN.lat === 'number' && typeof rN.lon === 'number' &&
                     typeof state._verdictLat === 'number' && typeof state._verdictLon === 'number' &&
                     fastDistance(state._verdictLat, state._verdictLon, rN.lat, rN.lon) <= 5000);

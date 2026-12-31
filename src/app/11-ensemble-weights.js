@@ -335,7 +335,7 @@
                 }
                 for (let i = 0; i < len; i++) {
                     const v = arr[start + i];
-                    if (v !== null && v !== undefined) {
+                    if (this._finiteNumber(v)) {
                         valid++;
                         sumAbs += Math.abs(v);
                     }
@@ -343,7 +343,9 @@
                 const coveragePct = (valid / len) * 100;
                 // All-zero sentinel — count as unhealthy. The 1e-9 floor prevents a
                 // fp-noise false negative where -0.0 + 0.0 == 1e-15 or similar.
-                const sentinelDead = (sumAbs < 1e-9 && valid > 0);
+                // A fully-zero forecast is a real clear forecast, not an invalid
+                // sentinel. Only missing/non-finite cells should be excluded.
+                const sentinelDead = false;
                 const healthy = !sentinelDead && coveragePct >= this.HEALTH_DEGRADED_PCT;
                 return { healthy, coveragePct: sentinelDead ? 0 : coveragePct, sentinelDead };
             },
@@ -353,30 +355,24 @@
             // waypoints per render); the timeline prefilter only consumes the
             // boolean. Real forecast arrays almost always contain a positive cell
             // within the first few slots, so the scan terminates after a handful
-            // of reads. Semantics mirror checkHealth() exactly:
-            // sentinelDead = (sumAbs < 1e-9 && valid > 0).
+            // of reads. Fully-zero arrays are valid clear forecasts.
             isSentinelDead(arr) {
-                if (!arr || !Array.isArray(arr) || arr.length === 0) return false;
-                let valid = 0, sumAbs = 0;
-                const len = arr.length;
-                for (let i = 0; i < len; i++) {
-                    const v = arr[i];
-                    if (v !== null && v !== undefined) {
-                        valid++;
-                        sumAbs += Math.abs(v);
-                        if (sumAbs >= 1e-9) return false;
-                    }
-                }
-                return valid > 0;
+                void arr;
+                return false;
             },
 
             // Continuous wetness contribution for one precip value. Returns 0..1.
             // Linear ramp from PRECIP_MIN_MM to PRECIP_FULL_MM — Brier-style fractional
             // vote keeps a 0.08mm/0.05mm model divergence from being a binary flip.
             _precipContribution(mm) {
+                if (!Number.isFinite(mm)) return 0;
                 if (mm <= this.PRECIP_MIN_MM) return 0;
                 if (mm >= this.PRECIP_FULL_MM) return 1;
                 return (mm - this.PRECIP_MIN_MM) / (this.PRECIP_FULL_MM - this.PRECIP_MIN_MM);
+            },
+
+            _finiteNumber(v) {
+                return typeof v === 'number' && Number.isFinite(v);
             },
 
             // Weighted average at one time index. Null models are excluded — weight
@@ -389,7 +385,7 @@
                     const arr = modelArrays[m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     sum += v * w; weightSum += w; count++;
                 }
                 if (count === 0) return { value: null, modelsReporting: 0, lowConfidence: false };
@@ -411,7 +407,7 @@
                         const arr = arrs[i];
                         if (!arr) continue;
                         const v = arr[idx];
-                        if (v === null || v === undefined) continue;
+                        if (!this._finiteNumber(v)) continue;
                         const { w } = this._MI[i];
                         sum += v * w; weightSum += w; count++;
                     }
@@ -429,7 +425,7 @@
                     const arr = modelArrays[m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     const rad = v * (Math.PI / 180);
                     sx += Math.cos(rad) * w; sy += Math.sin(rad) * w;
                     weightSum += w; count++;
@@ -448,7 +444,7 @@
                     const arr = modelArrays[this._MI[i].m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     if (v < min) min = v;
                     if (v > max) max = v;
                     count++;
@@ -471,7 +467,7 @@
                         const arr = arrs[i];
                         if (!arr) continue;
                         const v = arr[idx];
-                        if (v === null || v === undefined) continue;
+                        if (!this._finiteNumber(v)) continue;
                         if (v < min) min = v;
                         if (v > max) max = v;
                         count++;
@@ -492,7 +488,7 @@
                     const arr = modelArrays[m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     totalWeight += w; modelsReporting++;
                     wetWeight += w * this._precipContribution(v);
                 }
@@ -517,7 +513,7 @@
                         const arr = arrs[i];
                         if (!arr) continue;
                         const v = arr[idx];
-                        if (v === null || v === undefined) continue;
+                        if (!this._finiteNumber(v)) continue;
                         const { w } = this._MI[i];
                         totalWeight += w;
                         wetWeight += w * this._precipContribution(v);
@@ -539,7 +535,7 @@
                     const arr = modelArrays[m];
                     if (!arr) continue;
                     const v = arr[idx];
-                    if (v === null || v === undefined) continue;
+                    if (!this._finiteNumber(v)) continue;
                     const entry = tally.get(v) || { weight: 0, count: 0 };
                     entry.weight += w; entry.count += 1;
                     tally.set(v, entry);

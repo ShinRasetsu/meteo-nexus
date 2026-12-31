@@ -3,7 +3,7 @@
 // the old shell indefinitely — no index.html change alone ever reaches an
 // installed client. MAP/API/CDN names stay fixed so tiles + telemetry
 // survive version bumps (activate purges only unknown names).
-const APP_CACHE = 'meteonexus-app-v54';
+const APP_CACHE = 'meteonexus-app-v58';
 const API_CACHE = 'meteonexus-api-cache-v2';
 const MAP_CACHE = 'meteonexus-map-cache';
 const CDN_CACHE = 'meteonexus-cdn-cache-v1';
@@ -346,7 +346,7 @@ self.addEventListener('fetch', (e) => {
         // Byte-budget tracked in-memory; tile bodies are never cloned just to
         // measure size. Existence checked before cache.put to skip wasteful
         // Response.clone() on already-cached tiles.
-        if (url.hostname.includes('tile.openstreetmap.org')) {
+        if (url.hostname === 'tile.openstreetmap.org' || url.hostname.endsWith('.tile.openstreetmap.org')) {
             e.respondWith((async () => {
                 // 1.17.13 (perf sweep): tiles live ONLY in MAP_CACHE - probe it
                 // directly instead of scanning all four caches per request.
@@ -375,10 +375,14 @@ self.addEventListener('fetch', (e) => {
     // 8s before falling back to cache. SWR returns cached immediately if it's
     // recent, and refreshes in the background — much faster perceived speed for
     // repeated telemetry hits.
-    if (url.hostname.includes('api.open-meteo.com') ||
-        url.hostname.includes('overpass-api.de') ||
-        url.hostname.includes('valhalla') ||
-        url.hostname.includes('api.bigdatacloud.net')) {
+    if (url.hostname === 'api.open-meteo.com' ||
+        url.hostname === 'air-quality-api.open-meteo.com' ||
+        url.hostname === 'marine-api.open-meteo.com' ||
+        url.hostname === 'geocoding-api.open-meteo.com' ||
+        url.hostname === 'overpass-api.de' ||
+        url.hostname === 'valhalla1.openstreetmap.de' ||
+        url.hostname === 'router.project-osrm.org' ||
+        url.hostname === 'api.bigdatacloud.net') {
         e.respondWith(swrFetch(e.request, API_CACHE, 5 * 60 * 1000));
         return;
     }
@@ -387,13 +391,13 @@ self.addEventListener('fetch', (e) => {
     // Cache First, Network Fallback. These are versioned & rare-change — perfect
     // for cache-first. Validates against CDN_CACHE so the precache survives.
     if (
-        url.hostname.includes('cdn.tailwindcss.com') ||
-        url.hostname.includes('unpkg.com') ||
-        url.hostname.includes('cdn.jsdelivr.net') ||
-        url.hostname.includes('cdnjs.cloudflare.com') ||
-        url.hostname.includes('fonts.googleapis.com') ||
-        url.hostname.includes('fonts.gstatic.com') ||
-        url.hostname.includes('www.gstatic.com')
+        url.hostname === 'cdn.tailwindcss.com' ||
+        url.hostname === 'unpkg.com' ||
+        url.hostname === 'cdn.jsdelivr.net' ||
+        url.hostname === 'cdnjs.cloudflare.com' ||
+        url.hostname === 'fonts.googleapis.com' ||
+        url.hostname === 'fonts.gstatic.com' ||
+        url.hostname === 'www.gstatic.com'
     ) {
         e.respondWith((async () => {
             const cache = await caches.open(CDN_CACHE);

@@ -144,6 +144,13 @@ assertIncludes(html, "geocoding-api.open-meteo.com/v1/search", "Geocoding siblin
 assertIncludes(html, 'id="metric-aq"', "telemetry card renders the Air Quality row");
 assertIncludes(html, 'id="sec-sea"', "telemetry card renders the Sea State section (hidden over land)");
 assertIncludes(html, 'id="geo-search-input"', "map header has a place-name search box");
+assertIncludes(html, 'id="geo-search-shell"', "map place search uses a clean floating pill surface");
+assertIncludes(html, 'id="map-zoom-in"', "map includes an accessible zoom-in control");
+assertIncludes(html, 'id="map-zoom-out"', "map includes an accessible zoom-out control");
+assertIncludes(html, 'id="map-recenter-btn"', "map includes an accessible current-location control");
+assertIncludes(html, 'id="map-zoom-controls"', "map zoom buttons share a grouped control surface");
+assertIncludes(html, "map.setZoomAround(anchor, next, { animate: true });", "map zoom buttons use Leaflet's anchored animated zoom");
+assertIncludes(html, "recenterBtn.onclick", "current-location control recenters without changing Map Mode");
 assertIncludes(html, "grid-cols-6", "map toolbar lays buttons in an even portrait grid (search takes its own full row) — 1.16.7 consciously REVISED per §1.6: grid-cols-5 → grid-cols-6 so the Nav button un-hiding mid-drive fills column 6 instead of wrapping the cluster to a third row");
 assertIncludes(html, "enableHighAccuracy: false", "boot takes a fast coarse fix first instead of waiting on GNSS TTFF");
 assertIncludes(html, "_bootVersion", "update-available detector baselines the boot version");
@@ -159,7 +166,8 @@ assertIncludes(html, "mySeq !== _geoSeq", "stale geocoding responses lose to new
 assertIncludes(html, "text-xl sm:text-2xl md:text-3xl", "header title scales down so 360px never overflows");
 assertIncludes(html, 'Focus Telemetry" class="tap-48', "telemetry expand button meets the 48px touch target");
 assertIncludes(html, "flex flex-col sm:flex-row gap-3 sm:justify-end", "modal footers stack full-width on portrait");
-assertIncludes(html, "text-base md:text-sm font-bold text-white placeholder-gray-400", "search input stays 16px on mobile (no iOS focus zoom; 1.16.5 consciously revised per §1.6: placeholder-gray-500 was the one gray-500 the 1.15.0 contrast sweep couldn't see — ~3.6:1 on surface-800, exempt from axe but below the project's own gray-400 standard)");
+assertIncludes(html, "text-base md:text-sm font-bold flex-1 min-w-0 sm:flex-none sm:w-44", "search input stays at least 16px on mobile (no iOS focus zoom) inside the responsive search pill");
+assertIncludes(html, "#geo-search-shell #geo-search-input::placeholder { color: #5f6368; }", "search pill uses readable placeholder contrast on its light surface");
 assertIncludes(html, "flex flex-wrap items-center gap-x-3 gap-y-1", "telemetry sub-line wraps instead of clipping on narrow screens");
 assertIncludes(html, "handleGeoSearch", "search results route through activateLiveNavigation");
 assertIncludes(html, "fetchRouteElevation", "route elevation batch fetch present");
@@ -365,6 +373,9 @@ assertIncludes(html, "fa-car-side", "index.html Drive Mode icon (heading-up mode
 assertIncludes(html, "fa-map text-lg", "index.html Map Mode icon (north-up mode)");
 assertIncludes(html, "refreshRadarOverlay", "index.html radar map overlay: RainViewer frames as a Leaflet layer, frame-swapped each refresh");
 assertIncludes(html, "radar-overlay-btn", "index.html radar overlay toggle chip present in the map button stack");
+assertIncludes(html, 'aria-label="Toggle rain radar layer" aria-pressed="false"', "rain radar layer control exposes its accessible name and toggle state");
+assertIncludes(html, "DOM.radarOverlayBtn.setAttribute('aria-pressed', String(!!state.radarOverlayOn))", "rain radar toggle keeps its exposed state synchronized");
+assert(!html.includes('aria-label="Toggle traffic"') && !html.includes('Traffic layer'), "map controls do not imply a live traffic layer");
 assertIncludes(html, "const target = (overviewNorth || state.visual.heading === null) ? 0 : state.visual.heading;", "index.html zoomend re-evaluates Drive Mode rotation immediately — independent of rAF loop liveness (stationary pre-exit)");
 assertIncludes(html, "const entryRot = (state.mapObj.getZoom() < DRIVE_NORTH_Z || state.visual.heading === null)", "index.html Drive Mode entry seeds the rotation at once AND honors the overview threshold (no-coords path)");
 // 1.13.0 — per-route-node radar: WET NOW per node via tile-batch sampling.
@@ -720,8 +731,17 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v54'", "sw.js APP_CACHE v54 — 1.17.15 radar capability gate (consciously revised per §1.6: v53 is already on deployed clients, so the corrected shell needs a NEW cache key to reach them)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v58'", "sw.js APP_CACHE v58 — closer Drive Mode map framing shell refresh (consciously revised per §1.6: v57 is already on deployed clients)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
+assertIncludes(swSrc, "url.hostname === 'tile.openstreetmap.org'", "sw.js exact tile hostname allowlist prevents lookalike hosts");
+assertIncludes(swSrc, "url.hostname === 'api.open-meteo.com'", "sw.js exact API hostname allowlist prevents cache poisoning lookalikes");
+assertIncludes(html, "const fetchKey = `${Number(lat).toFixed(5)}|${Number(lon).toFixed(5)}", "fetchData coalesces only matching coordinates, not unrelated concurrent locations");
+assertIncludes(html, "const radarFrameAge = _rd && Number.isFinite(_rd.frameTime)", "radar verdict rejects future timestamps and non-finite radar frames");
+assertIncludes(html, "if (!this._finiteNumber(v)) continue;", "ensemble model aggregation excludes NaN and Infinity values");
+assertIncludes(html, "const sentinelDead = false;", "zero-precipitation ensemble arrays remain valid clear forecasts");
+assertIncludes(html, "temperature_2m:     blendNow.value !== null ? blendNow.value : null", "offline normalization does not fabricate zero-temperature observations");
+assertIncludes(html, "'noopener,noreferrer'", "external navigation uses noopener/noreferrer protections");
+assertIncludes(html, "state._smoothLoopActive = true;\n            requestAnimationFrame(smoothVisualsLoop);\n        }\n", "visual loop reschedules after all mode-specific work so Map Mode and unlocked states keep heading/telemetry updates");
 
 // ---------------------------------------------------------------------------
 // MCP tooling doctrine retention (AGENTS.md §12 + opencode.json mcp block)
@@ -875,7 +895,9 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v54", "sw.js 1.17.15: APP_CACHE v54 — the radar-capability shell needs a new cache key or the deployed v53 shell never updates");
+assertIncludes(swSrc, "meteonexus-app-v58", "sw.js closer map-framing follow-up: APP_CACHE v58 — the corrected shell needs a new cache key or deployed v57 clients never update");
+assertIncludes(html, "headingLinkedToMap = true;", "Aero compass links to the map's rendered heading in locked Drive Mode");
+assertIncludes(html, "if (headingLinkedToMap) {\n                        visualHeading = activeHeading;", "Aero does not add a second smoothing delay to the already rate-capped map heading");
 
 // ---------------------------------------------------------------------------
 // 1.16.3 first-real-use UI polish pass (Basecoat design-reference +
@@ -1129,7 +1151,7 @@ assertIncludes(html, "radarStatus: document.getElementById('radar-status')", "1.
 assertIncludes(html, "function syncRadarStatus()", "1.17.8: status writer keyed on the pin sample");
 assertIncludes(html, "RADAR CLEAR · NO ECHO AT PIN", "1.17.8: explicit clear state — no echo is a measurement, not a broken button");
 assertIncludes(html, "RADAR · STALE — ABSTAINED", "1.17.8: stale sample can never print CLEAR (verdict freshness mirrored)");
-assertIncludes(html, "(Date.now() - r.frameTime * 1000) < 15 * 60 * 1000", "1.17.8: status uses the verdict's 15-min frame bound");
+assertIncludes(html, "frameAge >= 0 && frameAge < 15 * 60 * 1000", "1.17.8: status uses the future-safe 15-min frame bound");
 assertIncludes(html, "fastDistance(state.autoCoords.lat, state.autoCoords.lon, r.lat, r.lon) <= 5000", "1.17.8: status uses the verdict's 5-km displacement bound");
 assertIncludes(html, "syncRadarStatus(); // 1.17.8: badge must follow the restored sample", "1.17.8: restored/offline samples update the badge too (two paths pinned)");
 // B2 — the temperature band previously lived on a HIDDEN axis with no scale
@@ -1196,7 +1218,7 @@ assert(
   "1.16.7: all four GPS-accuracy class variants (ACQUIRING/HIGH/MED/LOW) + the markup base carry the chip shell — every writer agrees"
 );
 // Search: radius duality, distance column, icons.
-assertIncludes(html, "rounded-xl sm:rounded-lg px-3 text-base md:text-sm font-bold text-white placeholder-gray-400", "1.16.7: search input joins the cluster's radius duality (12px mobile / 8px desktop — was 12px beside an 8px button)");
+assertIncludes(html, 'id="geo-search-shell" class="relative col-span-5 order-first sm:order-none sm:col-span-1 flex items-center gap-1 w-full sm:w-auto"', "map search field is a single responsive pill, not a separate dark input and button");
 assertIncludes(html, "dKm < 10 ? dKm.toFixed(1) : Math.round(dKm)} km</span>", "1.16.7: geo-search results carry distance-to-user (the primary discriminator between same-named places in a driving app)");
 assertIncludes(html, "hover:bg-surface-800 hover:text-white border-b border-surface-800", "1.16.7: search result rows gain a hover accent (bg-only before)");
 assertIncludes(html, 'fa-spinner fa-spin mr-2"></i>SEARCHING...', "1.16.7: SEARCHING state carries an icon + normalized ellipsis (was bare text — the only iconless busy state)");
@@ -1269,7 +1291,9 @@ assertIncludes(html, "if (state.tacticalMode > 0 && state.isMapLocked) window.ap
 assertIncludes(html, "const MAP_ROT_DEADBAND_DEG = 2.5;", "1.17.3: source-side COG deadband stops the map/arrow chasing GNSS noise");
 assertIncludes(html, "Math.abs(hDelta) <= MAP_ROT_DEADBAND_DEG", "1.17.3: sub-deadband COG fixes are ignored at the source");
 // 1.17.5: close fixed framing kept; the 1.17.4 automatic zoom-out is GONE.
-assertIncludes(html, "const DRIVE_ENTRY_ZOOM = 18;", "1.17.5: Drive Mode opens at one close fixed zoom (no speed ladder)");
+assertIncludes(html, "const DRIVE_ENTRY_ZOOM = 19;", "1.17.15: Drive Mode opens one level closer (no speed ladder)");
+assertIncludes(html, "@media (orientation: portrait) {\n            #hud-map { width: 220%; height: 135%; top: -17.5%; left: -60%; }", "portrait Drive Mode overscans horizontally enough to keep rotated map corners covered");
+assertIncludes(html, "@media (orientation: landscape) {\n            #hud-map { width: 135%; height: 220%; top: -60%; left: -17.5%; }", "landscape Drive Mode overscans vertically enough to keep rotated map corners covered");
 assertIncludes(html, "const targetZoom = DRIVE_ENTRY_ZOOM;", "1.17.5: entry uses the close fixed zoom constant");
 assertIncludes(html, "1.17.4: starting navigation ALWAYS re-frames to the driving", "1.17.5: navigation start still re-frames even when already in Drive Mode");
 assert(!html.includes("armNavZoomReturn") && !html.includes("driveZoomTarget") && !html.includes("_navZoomTimer"), "1.17.5: the auto-zoom-out / auto-return machinery is removed (negative guard)");
@@ -1344,7 +1368,7 @@ assertIncludes(html, "body.night .hud-card .text-gray-400 { color: #d1d5db; }", 
 assert(!/id="zoom-scale-chip"[^>]*aria-live/.test(html), "1.17.13: zoom chip is not a live region (it flooded SR users per pinch step)");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
 // 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
-assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.6: basemap stays keyless OSM standard (the CartoDB swap was rig-rejected: 'API KEY REQUIRED')");
+assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 19,", "1.17.15: closer Drive Mode framing uses native OSM tiles through z19 without switching providers");
 assertIncludes(html, "body.night .leaflet-tile-pane { filter: brightness(0.7) saturate(0.85); }", "1.17.6: night only dims the map gently for glare — road-over-land order preserved");
 assert(!html.includes(".leaflet-tile-pane { filter: invert") && !html.includes(".leaflet-tile-pane{filter:invert"), "1.17.6: the invert(100%) tile-pane rule is gone (it made roads darker than the ground and distorted radar colors)");
 assert(!html.includes("basemaps.cartocdn.com"), "1.17.6: no keywalled CartoDB origin remains in shell, prefetcher, SW, or CSP");

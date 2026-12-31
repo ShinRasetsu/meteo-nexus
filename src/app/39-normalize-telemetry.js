@@ -292,12 +292,12 @@
                 const codeObs = (origCurr && typeof origCurr.weather_code === 'number') ? origCurr.weather_code : null;
                 const isDayObs = (origCurr && typeof origCurr.is_day === 'number') ? origCurr.is_day : null;
                 curr = {
-                    temperature_2m:     blendNow.value !== null ? blendNow.value : 0,
-                    apparent_temperature: fBlend.value !== null ? fBlend.value  : (blendNow.value !== null ? blendNow.value : 0),
-                    relative_humidity_2m: hBlend.value !== null ? hBlend.value  : 50,
-                    weather_code:        codeBlend.code !== null ? codeBlend.code : 0,
-                    wind_speed_10m:      wsNow.value !== null ? wsNow.value : 0,
-                    wind_direction_10m:  wdBlend !== null ? wdBlend : 0,
+                    temperature_2m:     blendNow.value !== null ? blendNow.value : null,
+                    apparent_temperature: fBlend.value !== null ? fBlend.value  : (blendNow.value !== null ? blendNow.value : null),
+                    relative_humidity_2m: hBlend.value !== null ? hBlend.value  : null,
+                    weather_code:        codeBlend.code !== null ? codeBlend.code : null,
+                    wind_speed_10m:      wsNow.value !== null ? wsNow.value : null,
+                    wind_direction_10m:  wdBlend !== null ? wdBlend : null,
                     is_day: isDayObs !== null ? isDayObs : (() => {
                         const tz = state.targetTimezone || 'UTC';
                         try {
@@ -496,9 +496,12 @@
             // abstains entirely. radarClear is the measurement that settles
             // "sunny drizzle" disputes: covered + no echo over the pin.
             const _rd = window.__METEO_CORE_STATE.radarNow;
-            const radarFresh = !!(_rd && typeof _rd.frameTime === 'number' &&
-                (Date.now() - _rd.frameTime * 1000) < 15 * 60 * 1000 &&
-                (typeof _rd.ts === 'number' ? (Date.now() - _rd.ts) < 30 * 60 * 1000 : true));
+            const radarNowMs = Date.now();
+            const radarFrameAge = _rd && Number.isFinite(_rd.frameTime) ? radarNowMs - (_rd.frameTime * 1000) : NaN;
+            const radarSampleAge = _rd && Number.isFinite(_rd.ts) ? radarNowMs - _rd.ts : 0;
+            const radarFresh = !!(_rd && Number.isFinite(_rd.frameTime) &&
+                radarFrameAge >= 0 && radarFrameAge < 15 * 60 * 1000 &&
+                (typeof _rd.ts !== 'number' || (radarSampleAge >= 0 && radarSampleAge < 30 * 60 * 1000)));
             // 1.14.1: DISPLACEMENT gate. Radar is pin-local truth — the fetch
             // side already moves on > 5 km — but backfills/restores re-entered
             // a sample taken up to ~25 km behind the driver (15-min frame age

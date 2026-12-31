@@ -532,9 +532,9 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
         // it contradicted the documented free-zoom Drive Mode contract
         // (1.12.0): at speed the target fell to z16, so the map zoomed OUT on
         // its own, and a manual overview was overridden after 5 s. Drive Mode
-        // now opens at one close framing and NEVER changes zoom by itself —
+        // now opens one level closer (z19) and NEVER changes zoom by itself —
         // only the driver's gesture or a genuine navigation start moves it.
-        const DRIVE_ENTRY_ZOOM = 18;
+        const DRIVE_ENTRY_ZOOM = 19;
 
         window.applyTacticalMode = function() {
             if (!state.mapObj) return;
@@ -542,7 +542,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.isMapLocked = true;
                 if (state.scaleCtrl) state.scaleCtrl.addTo(state.mapObj);
                 // DRIVE MODE — heading-up, GPS-locked, free pinch zoom.
-                // 1.17.5: one close, fixed entry framing (z18). No speed
+                // 1.17.15: one close, fixed entry framing (z19). No speed
                 // ladder, no timed auto-return — zoom is the driver's. The
                 // DRIVE_NORTH_Z threshold still eases rotation to north-up if
                 // the driver zooms well out.
@@ -618,6 +618,37 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
             // the animation on for every realistic gesture.
             state.mapObj = L.map('hud-map', { zoomControl: false, scrollWheelZoom: false, touchZoom: false, zoomAnimationThreshold: 6 }).setView([lat, lon], 14);
             state.lastSetViewLat = lat; state.lastSetViewLon = lon; state._lastSetViewTS = performance.now();
+            const zoomBy = (delta) => {
+                const map = state.mapObj;
+                if (!map) return;
+                const zoom = map.getZoom();
+                const next = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoom + delta));
+                if (next === zoom) return;
+                const locked = state.tacticalMode > 0 && state.isMapLocked && !!state.autoCoords;
+                const anchor = locked
+                    ? [state.visual.lat !== null ? state.visual.lat : state.autoCoords.lat,
+                       state.visual.lon !== null ? state.visual.lon : state.autoCoords.lon]
+                    : map.getCenter();
+                map.setZoomAround(anchor, next, { animate: true });
+                armSilentRecenter();
+            };
+            const zoomInBtn = document.getElementById('map-zoom-in');
+            const zoomOutBtn = document.getElementById('map-zoom-out');
+            if (zoomInBtn) zoomInBtn.onclick = () => zoomBy(1);
+            if (zoomOutBtn) zoomOutBtn.onclick = () => zoomBy(-1);
+            const recenterBtn = document.getElementById('map-recenter-btn');
+            if (recenterBtn) recenterBtn.onclick = () => {
+                if (!state.mapObj || !state.autoCoords) return;
+                if (state.tacticalMode > 0) {
+                    relockDriveMode();
+                    return;
+                }
+                const center = [
+                    state.visual.lat !== null ? state.visual.lat : state.autoCoords.lat,
+                    state.visual.lon !== null ? state.visual.lon : state.autoCoords.lon
+                ];
+                state.mapObj.panTo(center, { animate: true, duration: 0.45 });
+            };
             // 1.16.10 (rev): wheel zoom anchored ON THE PIN while GPS-locked.
             // Leaflet's own ScrollZoom zooms around the gesture point, so an
             // anchor away from the pin translates the whole map laterally for
@@ -843,7 +874,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // its tiles answered "API KEY REQUIRED" (probe doctrine — caught
             // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
+                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 19,
                 // 1.17.9: detectRetina OFF. Measured 30 tile requests for two
                 // wheel steps at DPR 3 — Leaflet's retina mode requests zoom+1
                 // tiles (4× the fetches) for crispness the driver cannot use at

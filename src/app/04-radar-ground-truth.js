@@ -98,9 +98,14 @@
             if (!DOM.radarStatusText || !state.radarOverlayOn) return;
             const r = window.__METEO_CORE_STATE && window.__METEO_CORE_STATE.radarNow;
             let txt = 'RADAR · ACQUIRING';
-            if (r && typeof r.frameTime === 'number' &&
-                (Date.now() - r.frameTime * 1000) < 15 * 60 * 1000 &&
-                (typeof r.ts !== 'number' || (Date.now() - r.ts) < 30 * 60 * 1000)) {
+            if (r && Number.isFinite(r.frameTime)) {
+                const nowMs = Date.now();
+                const frameAge = nowMs - r.frameTime * 1000;
+                const sampleAge = typeof r.ts === 'number' ? nowMs - r.ts : 0;
+                const radarFresh = frameAge >= 0 && frameAge < 15 * 60 * 1000 &&
+                    (typeof r.ts !== 'number' || (sampleAge >= 0 && sampleAge < 30 * 60 * 1000));
+                if (!radarFresh) { txt = 'RADAR · STALE — ABSTAINED'; }
+                else {
                 const near = typeof r.lat === 'number' && typeof r.lon === 'number' &&
                     state.autoCoords && fastDistance(state.autoCoords.lat, state.autoCoords.lon, r.lat, r.lon) <= 5000;
                 if (!near) txt = 'RADAR · POSITION UNKNOWN';
@@ -111,6 +116,7 @@
                 else if (r.covered === true && r.cls === null && r.capable === false) txt = 'RADAR · NO SOURCE DATA HERE';
                 else if (r.covered === true && r.cls === null) txt = 'RADAR CLEAR · NO ECHO AT PIN';
                 else txt = 'RADAR · CHECKING';
+                }
             } else if (r) {
                 txt = 'RADAR · STALE — ABSTAINED';
             }
@@ -239,6 +245,9 @@
                 if (!(await ensureRadarFrames())) return null;
                 const past = _radarFramesCache.json.radar.past;
                 const frame = past[past.length - 1];
+                if (!frame || !Number.isFinite(frame.time)) return null;
+                const frameAgeMs = Date.now() - frame.time * 1000;
+                if (frameAgeMs < 0 || frameAgeMs >= 15 * 60 * 1000) return null;
                 const covered = await fetchRadarCoverage(lat, lon);
                 if (covered === null) return null;          // unknown coverage → no vote
                 const cap = await readRadarCapability(lat, lon);

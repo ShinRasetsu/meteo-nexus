@@ -449,6 +449,8 @@
                     dialScaler.style.marginTop = '';
                     dialScaler.style.marginBottom = '';
                     expandBtn.innerHTML = '<i class="fa-solid fa-expand text-base"></i>';
+                    expandBtn.setAttribute('aria-expanded', 'false');
+                    expandBtn.setAttribute('aria-label', 'Expand Aero HUD');
                     document.body.classList.remove('overflow-hidden');
                 };
                 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') exitAeroFocus(); });
@@ -565,6 +567,7 @@
                 const now = Date.now();
                 let activeHeading = 0;
                 let headingValid  = false;
+                let headingLinkedToMap = false;
 
                 // (Altimeter header readout retired — altitude now lives on the
                 // right vertical tape. The GNSS→topo fallback logic moved into
@@ -971,6 +974,15 @@
                     }
                 }
 
+                // In locked Drive Mode, use the same already-smoothed heading
+                // that rotates the map. A separate live-magnetometer stream
+                // made the Aero compass visibly disagree with the road view.
+                if (state.tacticalMode > 0 && state.isMapLocked && state.visual.heading !== null) {
+                    activeHeading = ((state.visual.heading % 360) + 360) % 360;
+                    headingValid = true;
+                    headingLinkedToMap = true;
+                }
+
                 // HEADING PRIORITY CHAIN
                 // Aero compass ring runs at 60fps — feeds from the continuous
                 // liveMagHeading (magnetometer + learned offset, EMA-smoothed at
@@ -978,24 +990,28 @@
                 // eliminates the freeze→jump→freeze→jump jitter.
                 // When liveMagHeading is not yet seeded (boot race), fall back to
                 // fusedHeading then deviceHeading.
-                if (st.liveMagHeading !== null) {
-                    activeHeading = st.liveMagHeading; headingValid = true;
-                } else if (st.fusedHeading !== null) {
-                    activeHeading = st.fusedHeading; headingValid = true;
-                } else {
-                    // Fused heading not yet available (boot race) — use whatever
-                    // the device provides, but prefer the less-noisy absolute path.
-                    if (st.gnssHeading !== null && (now - st.lastGnssUpdate < 3000)) {
-                        activeHeading = st.gnssHeading; headingValid = true;
-                    } else if (st.deviceHeading !== null) {
-                        activeHeading = st.deviceHeading; headingValid = true;
+                if (!headingLinkedToMap) {
+                    if (st.liveMagHeading !== null) {
+                        activeHeading = st.liveMagHeading; headingValid = true;
+                    } else if (st.fusedHeading !== null) {
+                        activeHeading = st.fusedHeading; headingValid = true;
+                    } else {
+                        // Fused heading not yet available (boot race) — use whatever
+                        // the device provides, but prefer the less-noisy absolute path.
+                        if (st.gnssHeading !== null && (now - st.lastGnssUpdate < 3000)) {
+                            activeHeading = st.gnssHeading; headingValid = true;
+                        } else if (st.deviceHeading !== null) {
+                            activeHeading = st.deviceHeading; headingValid = true;
+                        }
                     }
                 }
 
                 // COMPASS RING — EMA in JS, no CSS transition (stops the stop-dance)
                 // TC=120ms at 60fps → lerpA≈0.127/frame → 99% of target in ~550ms
                 if (headingValid) {
-                    if (visualHeading === null) {
+                    if (headingLinkedToMap) {
+                        visualHeading = activeHeading;
+                    } else if (visualHeading === null) {
                         visualHeading = activeHeading;
                     } else {
                         let hdiff = activeHeading - visualHeading;
