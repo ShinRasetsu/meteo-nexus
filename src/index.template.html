@@ -529,7 +529,8 @@ them for instant render on every later boot. -->
             #sec-telemetry.section-fullscreen, #sec-map.section-fullscreen, #sec-intel.section-fullscreen {
                 animation: none !important;
             }
-            #tactical-btn, #radar-overlay-btn, #magcal-btn {
+            #tactical-btn, #radar-overlay-btn, #magcal-btn,
+            #map-recenter-btn, #map-zoom-in, #map-zoom-out {
                 transition: none !important; transform: none !important;
             }
         }
@@ -566,6 +567,68 @@ them for instant render on every later boot. -->
                         border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
         }
         #tactical-btn:active, #radar-overlay-btn:active, #magcal-btn:active { transform: scale(0.94); }
+        #map-recenter-btn, #map-zoom-in, #map-zoom-out {
+            transition: transform 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+        }
+        #map-recenter-btn:active, #map-zoom-in:active, #map-zoom-out:active { transform: scale(0.94); }
+        #tactical-btn, #radar-overlay-btn, #magcal-btn, #map-recenter-btn,
+        #map-zoom-in, #map-zoom-out {
+            background: #fff !important;
+            color: #5f6368 !important;
+            border: 1px solid #dadce0 !important;
+            box-shadow: 0 2px 6px rgb(60 64 67 / 30%), 0 1px 2px rgb(60 64 67 / 15%) !important;
+            cursor: pointer;
+        }
+        #tactical-btn:focus-visible, #radar-overlay-btn:focus-visible, #magcal-btn:focus-visible,
+        #map-recenter-btn:focus-visible, #map-zoom-in:focus-visible, #map-zoom-out:focus-visible {
+            outline: 3px solid #1a73e8;
+            outline-offset: 2px;
+        }
+        #tactical-btn[aria-pressed="true"], #radar-overlay-btn[aria-pressed="true"] {
+            color: #1a73e8 !important;
+        }
+        #map-zoom-controls button:hover { background: #f1f3f4 !important; }
+        #geo-search-shell:focus-within { outline: 2px solid #1a73e8; outline-offset: 2px; }
+        #geo-search-shell {
+            background: #fff;
+            border: 1px solid #dadce0;
+            border-radius: 999px;
+            box-shadow: 0 2px 6px rgb(60 64 67 / 30%), 0 1px 2px rgb(60 64 67 / 15%);
+        }
+        #geo-search-shell #geo-search-input {
+            color: #202124 !important;
+            background: transparent !important;
+            border: 0 !important;
+            outline: 0;
+            box-shadow: none !important;
+        }
+        #geo-search-shell #geo-search-input::placeholder { color: #5f6368; }
+        #geo-search-shell #geo-search-btn {
+            color: #5f6368 !important;
+            background: transparent !important;
+            border: 0 !important;
+            box-shadow: none !important;
+        }
+        #geo-search-results {
+            background: #fff !important;
+            border: 1px solid #dadce0 !important;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgb(60 64 67 / 30%);
+        }
+        #geo-search-results button {
+            color: #3c4043 !important;
+            border-color: #e8eaed !important;
+        }
+        #geo-search-results button:hover {
+            color: #202124 !important;
+            background: #f1f3f4 !important;
+        }
+        #geo-search-results .text-gray-400 { color: #5f6368 !important; }
+        @media (hover: hover) {
+            #map-recenter-btn:hover, #map-zoom-in:hover, #map-zoom-out:hover {
+                box-shadow: 0 3px 8px rgb(60 64 67 / 38%), 0 1px 3px rgb(60 64 67 / 18%) !important;
+            }
+        }
         @media (hover: hover) {
             #tactical-btn:hover, #radar-overlay-btn:hover, #magcal-btn:hover { transform: scale(1.05); }
         }
@@ -781,9 +844,9 @@ grid inside #sec-telemetry, not the page landmark. -->
                 <button id="gmaps-paste-btn" onclick="handlePasteAndLoad()" aria-label="Paste Location Link" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-brand-teal font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-all flex items-center gap-0 sm:gap-2 shadow-sm">
                     <i class="fa-solid fa-bolt text-base sm:text-sm"></i> <span class="hidden sm:inline">Paste Target</span>
                 </button>
-                <div class="relative col-span-5 order-first sm:order-none sm:col-span-1 flex items-center gap-2 w-full sm:w-auto">
-                    <input id="geo-search-input" onkeydown="if(event.key==='Enter'){event.preventDefault();handleGeoSearch();}" placeholder="Search place..." aria-label="Search place by name" class="tap-48 bg-surface-800 border-2 border-surface-700 rounded-xl sm:rounded-lg px-3 text-base md:text-sm font-bold text-white placeholder-gray-400 flex-1 min-w-0 sm:flex-none sm:w-44 focus:border-brand-teal" />
-                    <button id="geo-search-btn" onclick="handleGeoSearch()" aria-label="Search place" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-brand-teal font-bold w-11 h-11 flex items-center justify-center rounded-xl text-xs md:text-sm transition-all shadow-sm shrink-0">
+                <div id="geo-search-shell" class="relative col-span-5 order-first sm:order-none sm:col-span-1 flex items-center gap-1 w-full sm:w-auto">
+                    <input id="geo-search-input" onkeydown="if(event.key==='Enter'){event.preventDefault();handleGeoSearch();}" placeholder="Search place..." aria-label="Search place by name" class="tap-48 rounded-full px-4 text-base md:text-sm font-bold flex-1 min-w-0 sm:flex-none sm:w-44" />
+                    <button id="geo-search-btn" onclick="handleGeoSearch()" aria-label="Search place" class="tap-48 font-bold w-11 h-11 flex items-center justify-center rounded-full text-xs md:text-sm transition-all shrink-0">
                         <i class="fa-solid fa-magnifying-glass text-base sm:text-sm"></i>
                     </button>
                     <div id="geo-search-results" class="hidden absolute top-full mt-1 left-0 right-0 sm:right-auto sm:min-w-[12rem] sm:max-w-[80vw] max-h-56 overflow-y-auto bg-surface-900 border-2 border-surface-700 rounded-xl shadow-xl z-[1001]"></div>
@@ -932,12 +995,24 @@ grid inside #sec-telemetry, not the page landmark. -->
                 <div id="radar-legend-rows" class="bg-surface-900/90 border border-surface-700 rounded-lg px-3 py-1.5 shadow-lg backdrop-blur-md flex flex-col gap-1"></div>
             </div>
 
-            <div class="absolute bottom-6 right-6 z-[1000] flex flex-col gap-3 items-center pointer-events-auto overlay-safe">
+            <div class="absolute bottom-4 right-4 md:bottom-6 md:right-6 z-[1000] flex flex-col gap-2 items-center pointer-events-auto overlay-safe">
+                <button id="map-recenter-btn" type="button" aria-label="Center map on my location" title="Center map on my location" class="tap-48 w-12 h-12 rounded-full flex items-center justify-center">
+                    <i class="fa-solid fa-location-crosshairs text-lg" aria-hidden="true"></i>
+                </button>
+                <div id="map-zoom-controls" class="flex flex-row overflow-hidden rounded-xl border border-[#dadce0] bg-white shadow-[0_2px_6px_rgba(60,64,67,0.3)]">
+                    <button id="map-zoom-in" type="button" aria-label="Zoom in" title="Zoom in" class="tap-48 w-12 h-12 flex items-center justify-center text-lg text-[#5f6368] hover:bg-[#f1f3f4]">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    </button>
+                    <div class="my-2 w-px bg-[#e8eaed]" aria-hidden="true"></div>
+                    <button id="map-zoom-out" type="button" aria-label="Zoom out" title="Zoom out" class="tap-48 w-12 h-12 flex items-center justify-center text-lg text-[#5f6368] hover:bg-[#f1f3f4]">
+                        <i class="fa-solid fa-minus" aria-hidden="true"></i>
+                    </button>
+                </div>
                 <button onclick="toggleTacticalMode()" id="tactical-btn" class="bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono" title="Drive Mode / Map Mode">
                     <i class="fa-solid fa-compass text-lg md:text-xl"></i>
                 </button>
-                <button onclick="window.radarOverlayToggle && window.radarOverlayToggle()" id="radar-overlay-btn" class="tap-48 bg-surface-800 border-2 border-surface-700 text-gray-400 hover:text-brand-blue hover:border-brand-blue w-11 h-11 rounded-full flex items-center justify-center transition-all shadow-sm" title="Rain Radar Overlay — live precipitation cells on the map (RainViewer)">
-                    <i class="fa-solid fa-cloud-rain text-base md:text-lg"></i>
+                <button onclick="window.radarOverlayToggle && window.radarOverlayToggle()" id="radar-overlay-btn" aria-label="Toggle rain radar layer" aria-pressed="false" class="tap-48 bg-surface-800 border-2 border-surface-700 text-gray-400 hover:text-brand-blue hover:border-brand-blue w-11 h-11 rounded-full flex items-center justify-center transition-all shadow-sm" title="Map details: rain radar overlay">
+                    <i class="fa-solid fa-layer-group text-base md:text-lg" aria-hidden="true"></i>
                 </button>
                 <button onclick="openMagCalModal()" id="magcal-btn" class="tap-48 bg-surface-800 border-2 border-surface-700 text-gray-400 hover:text-brand-purple hover:border-brand-purple w-11 h-11 rounded-full flex items-center justify-center transition-all shadow-sm" title="Calibrate Compass (figure-8 pattern)">
                     <i class="fa-solid fa-compass text-base md:text-lg"></i>
