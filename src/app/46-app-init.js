@@ -24,8 +24,7 @@
                     !!restored.isFuelOnlyRoute, wps);
             }
 
-            state._smoothLoopActive = true;
-            requestAnimationFrame(smoothVisualsLoop);
+            ensureSmoothVisualsLoop(); // 1.17.16: no-ops until map+coords exist; initMap/GPS arm it otherwise
             if (state.autoCoords) {
                 initMap(state.autoCoords.lat, state.autoCoords.lon);
                 if (state.isMapLocked) window.applyTacticalMode();

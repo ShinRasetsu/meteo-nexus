@@ -575,68 +575,78 @@ them for instant render on every later boot. -->
                         border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
         }
         #tactical-btn:active, #radar-overlay-btn:active, #magcal-btn:active { transform: scale(0.94); }
-        #map-recenter-btn, #map-zoom-in, #map-zoom-out {
-            transition: transform 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
-        }
-        #map-recenter-btn:active, #map-zoom-in:active, #map-zoom-out:active { transform: scale(0.94); }
-        #tactical-btn, #radar-overlay-btn, #magcal-btn, #map-recenter-btn,
-        #map-zoom-in, #map-zoom-out {
-            background: #fff !important;
-            color: #5f6368 !important;
-            border: 1px solid #dadce0 !important;
-            box-shadow: 0 2px 6px rgb(60 64 67 / 30%), 0 1px 2px rgb(60 64 67 / 15%) !important;
+        /* 1.17.16 map UI pass 2 (Basecoat button-group doctrine via MCP;
+           Context7-confirmed Leaflet's stock zoom control is the white
+           segmented box PR #1 copied — deliberately not ours, since our
+           zoom anchors on the pin): ONE vertical group panel sharing the
+           outer radius + HUD chip recipe (surface-900/90 + blur, like the
+           radar status/legend); controls inside are flat ghost buttons,
+           toggles carry aria-pressed. Separate floating circles looked
+           pasted-on and washed out on light tiles. */
+        .map-ctl-btn {
+            color: #d1d5db;
+            background: transparent;
+            border: 0;
             cursor: pointer;
+            transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
         }
+        .map-ctl-btn:hover { background: #2a2a2a; color: #fff; }
+        .map-ctl-btn:active { transform: scale(0.94); }
+        /* 1.17.16 UI pass: one focus-ring language everywhere (was ad hoc
+           per-surface). Teal on dark; the search input keeps its shell
+           :focus-within ring (ID specificity beats this element rule). */
+        button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+            outline: 2px solid #14b8a6;
+            outline-offset: 2px;
+        }
+        /* (former per-button forced-white / dark-glass standalone look
+           retired in pass 2 — one group panel now; see .map-ctl-btn) */
         #tactical-btn:focus-visible, #radar-overlay-btn:focus-visible, #magcal-btn:focus-visible,
         #map-recenter-btn:focus-visible, #map-zoom-in:focus-visible, #map-zoom-out:focus-visible {
-            outline: 3px solid #1a73e8;
+            outline: 3px solid #14b8a6;
             outline-offset: 2px;
         }
         #tactical-btn[aria-pressed="true"], #radar-overlay-btn[aria-pressed="true"] {
-            color: #1a73e8 !important;
+            color: #2dd4bf;
+            background: #1a1a1a;
         }
-        #map-zoom-controls button:hover { background: #f1f3f4 !important; }
-        #geo-search-shell:focus-within { outline: 2px solid #1a73e8; outline-offset: 2px; }
+        #geo-search-shell:focus-within { outline: 2px solid #14b8a6; outline-offset: 2px; }
         #geo-search-shell {
-            background: #fff;
-            border: 1px solid #dadce0;
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
             border-radius: 999px;
-            box-shadow: 0 2px 6px rgb(60 64 67 / 30%), 0 1px 2px rgb(60 64 67 / 15%);
+            box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%), 0 2px 8px rgb(0 0 0 / 35%);
         }
         #geo-search-shell #geo-search-input {
-            color: #202124 !important;
+            color: #f3f4f6 !important;
             background: transparent !important;
             border: 0 !important;
             outline: 0;
             box-shadow: none !important;
         }
-        #geo-search-shell #geo-search-input::placeholder { color: #5f6368; }
+        #geo-search-shell #geo-search-input::placeholder { color: #9ca3af; }
         #geo-search-shell #geo-search-btn {
-            color: #5f6368 !important;
+            color: #9ca3af !important;
             background: transparent !important;
             border: 0 !important;
             box-shadow: none !important;
         }
+        #geo-search-shell #geo-search-btn:hover { color: #2dd4bf !important; }
         #geo-search-results {
-            background: #fff !important;
-            border: 1px solid #dadce0 !important;
+            background: rgb(17 17 17 / 97%) !important;
+            border: 1px solid #2a2a2a !important;
             border-radius: 12px;
-            box-shadow: 0 4px 12px rgb(60 64 67 / 30%);
+            box-shadow: 0 8px 24px rgb(0 0 0 / 55%);
         }
         #geo-search-results button {
-            color: #3c4043 !important;
-            border-color: #e8eaed !important;
+            color: #e5e7eb !important;
+            border-color: #2a2a2a !important;
         }
         #geo-search-results button:hover {
-            color: #202124 !important;
-            background: #f1f3f4 !important;
+            color: #fff !important;
+            background: #1f1f1f !important;
         }
-        #geo-search-results .text-gray-400 { color: #5f6368 !important; }
-        @media (hover: hover) {
-            #map-recenter-btn:hover, #map-zoom-in:hover, #map-zoom-out:hover {
-                box-shadow: 0 3px 8px rgb(60 64 67 / 38%), 0 1px 3px rgb(60 64 67 / 18%) !important;
-            }
-        }
+        #geo-search-results .text-gray-400 { color: #9ca3af !important; }
         @media (hover: hover) {
             #tactical-btn:hover, #radar-overlay-btn:hover, #magcal-btn:hover { transform: scale(1.05); }
         }
@@ -659,13 +669,13 @@ them for instant render on every later boot. -->
         </h1>
 
         <div class="flex items-center gap-2">
-            <button id="pwa-install-btn" aria-label="Install App" class="hidden tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 items-center gap-2 rounded-xl border-4 border-brand-blue/40 bg-brand-blue/10 text-brand-blue text-xs md:text-sm font-bold tracking-widest hover:bg-brand-blue hover:text-white transition-all shadow-sm">
+            <button id="pwa-install-btn" aria-label="Install App" class="hidden tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 items-center gap-2 rounded-xl bg-brand-blue/10 text-brand-blue text-xs md:text-sm font-bold tracking-widest hover:bg-brand-blue hover:text-white transition-all shadow-sm">
                 <i class="fa-solid fa-cloud-arrow-down animate-bounce"></i><span class="hidden md:block">INSTALL</span>
             </button>
-            <button onclick="purgeSystem()" aria-label="Purge System Storage" class="tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 flex items-center gap-2 rounded-xl border-4 border-brand-red/40 bg-brand-red/10 text-brand-red text-xs md:text-sm font-bold tracking-widest hover:bg-brand-red hover:text-white transition-all shadow-sm select-none" title="Purge caches and storage + retry GPS (confirm)">
+            <button onclick="purgeSystem()" aria-label="Purge System Storage" class="tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 flex items-center gap-2 rounded-xl bg-brand-red/10 text-brand-red text-xs md:text-sm font-bold tracking-widest hover:bg-brand-red hover:text-white transition-all shadow-sm select-none" title="Purge caches and storage + retry GPS (confirm)">
                 <i class="fa-solid fa-skull"></i><span class="hidden md:block">PURGE</span>
             </button>
-            <button id="audio-btn" onclick="toggleAudio()" aria-label="Toggle Sonar" class="tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 flex items-center gap-2 rounded-xl border-4 border-surface-700 bg-surface-900 text-surface-400 hover:text-white hover:bg-surface-700 transition-all" title="Sonar audio alerts">
+            <button id="audio-btn" onclick="toggleAudio()" aria-label="Toggle Sonar" class="tap-48 justify-center p-0 md:w-auto md:h-auto md:px-5 md:py-3 flex items-center gap-2 rounded-xl bg-surface-800 text-surface-400 hover:text-white hover:bg-surface-700 transition-all" title="Sonar audio alerts">
                 <i class="fa-solid fa-volume-xmark text-xl" id="audio-icon"></i>
                 <span id="audio-text" class="hidden sm:block">SONAR OFF</span>
             </button>
@@ -686,7 +696,7 @@ grid inside #sec-telemetry, not the page landmark. -->
         <div onclick="toggleFocus('sec-telemetry')" class="flex justify-center -mb-1 cursor-pointer" title="Tap to expand diagnostics"><div id="focus-drag-handle" class="w-10 h-1 bg-surface-600 rounded-full hover:bg-brand-teal transition-colors"></div></div>
         <div class="flex justify-between items-center px-2">
                 <span class="text-sm font-bold text-brand-teal uppercase tracking-widest"><i class="fa-solid fa-microchip mr-2"></i> Environment Processing</span>
-            <button onclick="toggleFocus('sec-telemetry')" aria-label="Focus Telemetry" class="tap-48 w-11 h-11 flex items-center justify-center text-brand-teal hover:text-white transition-colors"><i class="fa-solid fa-expand text-lg" id="icon-sec-telemetry"></i></button>
+            <button onclick="toggleFocus('sec-telemetry')" aria-label="Focus Telemetry" class="tap-48 w-11 h-11 flex items-center justify-center rounded-xl text-brand-teal hover:text-white hover:bg-surface-800 transition-colors"><i class="fa-solid fa-expand text-lg" id="icon-sec-telemetry"></i></button>
         </div>
         <div id="main-grid" class="grid grid-cols-1 gap-4">
 
@@ -699,10 +709,11 @@ grid inside #sec-telemetry, not the page landmark. -->
 
                     <!-- STATUS COLUMN -->
                     <div class="md:col-span-4 flex flex-col items-center justify-center text-center relative min-h-[180px]">
-                        <div class="absolute top-0 left-0">
+                        <div class="flex w-full items-start justify-between gap-2 self-stretch">
+                        <div>
                             <span class="text-[10px] font-black text-brand-teal tracking-[0.3em] uppercase opacity-80">Local Telemetry</span>
                         </div>
-                        <div class="absolute top-0 right-0 text-right">
+                        <div class="text-right">
                             <div id="location-badge" class="text-sm font-bold text-gray-300 flex items-center gap-1.5 justify-end uppercase tracking-widest">
                                 <i class="fa-solid fa-circle-notch fa-spin"></i> LOCATING
                             </div>
@@ -712,8 +723,9 @@ grid inside #sec-telemetry, not the page landmark. -->
                             </div>
                             <div id="tracking-progress-bar" class="fixed md:absolute top-0 md:top-auto left-0 right-0 md:left-auto md:right-auto md:w-full h-2 md:h-1 bg-surface-800 md:rounded-full mt-0 md:mt-2 overflow-hidden hidden z-50 md:z-auto pointer-events-none overlay-safe" style="contain:layout"><div id="tracking-progress-fill" class="h-full bg-brand-teal will-change-transform" style="width:0%; will-change:width; contain:layout; transition:none"></div></div>
                         </div>
+                        </div>
 
-                        <i id="status-icon" class="text-6xl md:text-7xl mb-2 fa-solid fa-circle-notch fa-spin text-gray-400"></i>
+                        <i id="status-icon" class="text-6xl md:text-7xl mt-3 mb-2 fa-solid fa-circle-notch fa-spin text-gray-400"></i>
                         <span id="status-text" class="text-3xl md:text-4xl font-black tracking-tight text-gray-400 uppercase">WAITING</span>
                         <div id="weather-desc" class="mt-2 text-gray-300 font-mono text-xs md:text-sm font-bold bg-black/50 px-4 py-1.5 rounded-xl border-2 border-surface-700 uppercase max-w-[95%] leading-relaxed">AWAITING SATELLITE</div>
                         <div id="code-agreement-badge" class="mt-1 text-[10px] font-mono font-bold text-gray-400 uppercase tracking-widest"></div>
@@ -842,30 +854,30 @@ grid inside #sec-telemetry, not the page landmark. -->
                 <span id="gps-acc-ui" class="text-xs md:text-sm font-bold uppercase tracking-widest text-gray-400 whitespace-nowrap bg-surface-800 px-2 py-1 md:px-3 md:py-1.5 rounded-lg border-2 border-surface-700"><i class="fa-solid fa-crosshairs text-brand-teal"></i> <span id="gps-acc-text">Tracking</span></span>
                 <span id="route-status" class="text-xs md:text-sm font-bold text-gray-400 uppercase tracking-widest bg-surface-800 px-2 py-1 md:px-3 md:py-1.5 rounded-lg border-2 border-surface-700 whitespace-nowrap">STANDBY</span>
             </div>
-            <div class="grid grid-cols-6 justify-items-center gap-2 sm:flex sm:flex-row sm:items-center shrink-0">
-                    <button id="fuel-trigger-btn" aria-label="Trigger Pit Stop Search" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-brand-orange text-brand-orange font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-all hover:scale-[1.03] active:scale-[0.97] hover:shadow-[0_0_15px_rgba(245,158,11,0.4)] flex items-center gap-0 sm:gap-2 shadow-[0_0_10px_rgba(245,158,11,0.2)] will-change-transform">
+            <div class="grid grid-cols-6 justify-items-center gap-2 w-full sm:w-auto sm:flex sm:flex-row sm:items-center">
+                    <button id="fuel-trigger-btn" aria-label="Trigger Pit Stop Search" class="tap-48 text-brand-orange hover:bg-brand-orange/10 font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-all hover:scale-[1.03] active:scale-[0.97] flex items-center gap-0 sm:gap-2 will-change-transform">
                     <i class="fa-solid fa-gas-pump text-base sm:text-sm"></i> <span class="hidden sm:inline">Pit Stop</span>
                 </button>
-                <button onclick="window.openFuelSettings()" aria-label="Fuel Settings" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-gray-400 hover:text-white font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm transition-all shadow-sm flex items-center justify-center">
+                <button onclick="window.openFuelSettings()" aria-label="Fuel Settings" class="tap-48 text-gray-400 hover:text-white hover:bg-surface-800 font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm transition-colors flex items-center justify-center">
                     <i class="fa-solid fa-gear text-base sm:text-sm"></i>
                 </button>
-                <button id="gmaps-paste-btn" onclick="handlePasteAndLoad()" aria-label="Paste Location Link" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-brand-teal font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-all flex items-center gap-0 sm:gap-2 shadow-sm">
+                <button id="gmaps-paste-btn" onclick="handlePasteAndLoad()" aria-label="Paste Location Link" class="tap-48 text-brand-teal hover:bg-surface-800 font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-colors flex items-center gap-0 sm:gap-2">
                     <i class="fa-solid fa-bolt text-base sm:text-sm"></i> <span class="hidden sm:inline">Paste Target</span>
                 </button>
-                <div id="geo-search-shell" class="relative col-span-5 order-first sm:order-none sm:col-span-1 flex items-center gap-1 w-full sm:w-auto">
+                <div id="geo-search-shell" class="relative col-span-6 order-first sm:order-none sm:col-span-1 flex items-center gap-1 min-w-0 sm:w-auto">
                     <input id="geo-search-input" onkeydown="if(event.key==='Enter'){event.preventDefault();handleGeoSearch();}" placeholder="Search place..." aria-label="Search place by name" class="tap-48 rounded-full px-4 text-base md:text-sm font-bold flex-1 min-w-0 sm:flex-none sm:w-44" />
                     <button id="geo-search-btn" onclick="handleGeoSearch()" aria-label="Search place" class="tap-48 font-bold w-11 h-11 flex items-center justify-center rounded-full text-xs md:text-sm transition-all shrink-0">
                         <i class="fa-solid fa-magnifying-glass text-base sm:text-sm"></i>
                     </button>
                     <div id="geo-search-results" class="hidden absolute top-full mt-1 left-0 right-0 sm:right-auto sm:min-w-[12rem] sm:max-w-[80vw] max-h-56 overflow-y-auto bg-surface-900 border-2 border-surface-700 rounded-xl shadow-xl z-[1001]"></div>
                 </div>
-                <button id="nav-clear-btn" onclick="resetToAuto()" aria-label="Clear Route" class="tap-48 bg-surface-800 hover:bg-surface-700 border-2 border-surface-700 text-white font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-all flex items-center gap-0 sm:gap-2 shadow-sm">
+                <button id="nav-clear-btn" onclick="resetToAuto()" aria-label="Clear Route" class="tap-48 text-gray-300 hover:text-white hover:bg-surface-800 font-bold w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-xs md:text-sm uppercase tracking-widest transition-colors flex items-center gap-0 sm:gap-2">
                     <i class="fa-solid fa-xmark text-base sm:text-sm"></i> <span class="hidden sm:inline">Clear</span>
                 </button>
-                <button id="native-nav-btn" aria-label="External Navigation" class="tap-48 hidden text-xs md:text-sm font-bold bg-brand-blue/20 border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg transition-all uppercase tracking-widest shadow-sm flex items-center gap-0 sm:gap-2">
+                <button id="native-nav-btn" aria-label="External Navigation" class="tap-48 hidden text-xs md:text-sm font-bold text-brand-blue hover:bg-brand-blue/20 hover:text-white w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg transition-colors uppercase tracking-widest flex items-center gap-0 sm:gap-2">
                     <i class="fa-solid fa-diamond-turn-right text-base sm:text-sm"></i> <span class="hidden sm:inline">Nav</span>
                 </button>
-                <button onclick="toggleFocus('sec-map')" aria-label="Focus Map" class="tap-48 w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:p-2 bg-surface-800 border-2 border-surface-700 rounded-xl sm:rounded-lg flex items-center justify-center text-brand-teal hover:text-white transition-colors">
+                <button onclick="toggleFocus('sec-map')" aria-label="Focus Map" class="tap-48 w-11 h-11 sm:w-auto sm:h-auto justify-center p-0 sm:p-2 rounded-xl sm:rounded-lg flex items-center justify-center text-brand-teal hover:text-white hover:bg-surface-800 transition-colors">
                     <i class="fa-solid fa-expand text-base" id="icon-sec-map"></i>
                 </button>
             </div>
@@ -886,7 +898,7 @@ grid inside #sec-telemetry, not the page landmark. -->
                  readers. It stays on-demand readable while visible. -->
             <div id="zoom-scale-chip" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[1000] hidden pointer-events-none overlay-safe">
                 <div class="bg-surface-900/90 border border-brand-teal/50 rounded-lg px-2 py-1 shadow-lg backdrop-blur-md font-mono text-[10px] md:text-xs font-bold tracking-widest text-brand-teal">
-                    <span id="zoom-scale-text">Z19 · -- M</span>
+                    <span id="zoom-scale-text">Z18 · -- M</span>
                 </div>
             </div>
             
@@ -1003,28 +1015,31 @@ grid inside #sec-telemetry, not the page landmark. -->
                 <div id="radar-legend-rows" class="bg-surface-900/90 border border-surface-700 rounded-lg px-3 py-1.5 shadow-lg backdrop-blur-md flex flex-col gap-1"></div>
             </div>
 
-            <div class="absolute bottom-4 right-4 md:bottom-6 md:right-6 z-[1000] flex flex-col gap-2 items-center pointer-events-auto overlay-safe">
-                <button id="map-recenter-btn" type="button" aria-label="Center map on my location" title="Center map on my location" class="tap-48 w-12 h-12 rounded-full flex items-center justify-center">
-                    <i class="fa-solid fa-location-crosshairs text-lg" aria-hidden="true"></i>
-                </button>
-                <div id="map-zoom-controls" class="flex flex-row overflow-hidden rounded-xl border border-[#dadce0] bg-white shadow-[0_2px_6px_rgba(60,64,67,0.3)]">
-                    <button id="map-zoom-in" type="button" aria-label="Zoom in" title="Zoom in" class="tap-48 w-12 h-12 flex items-center justify-center text-lg text-[#5f6368] hover:bg-[#f1f3f4]">
-                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <div class="absolute bottom-4 right-4 md:bottom-6 md:right-6 z-[1000] pointer-events-auto overlay-safe">
+                <div id="map-control-panel" role="group" aria-label="Map controls" data-orientation="vertical" class="button-group flex flex-col items-center gap-1 rounded-2xl border border-surface-700 bg-surface-900/90 p-1.5 shadow-lg backdrop-blur-md">
+                    <button id="map-recenter-btn" type="button" aria-label="Center map on my location" title="Center map on my location" class="tap-48 map-ctl-btn w-12 h-12 rounded-xl flex items-center justify-center">
+                        <i class="fa-solid fa-location-crosshairs text-lg" aria-hidden="true"></i>
                     </button>
-                    <div class="my-2 w-px bg-[#e8eaed]" aria-hidden="true"></div>
-                    <button id="map-zoom-out" type="button" aria-label="Zoom out" title="Zoom out" class="tap-48 w-12 h-12 flex items-center justify-center text-lg text-[#5f6368] hover:bg-[#f1f3f4]">
-                        <i class="fa-solid fa-minus" aria-hidden="true"></i>
+                    <div id="map-zoom-controls" class="flex flex-col overflow-hidden rounded-xl">
+                        <button id="map-zoom-in" type="button" aria-label="Zoom in" title="Zoom in" class="tap-48 map-ctl-btn w-12 h-12 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                        </button>
+                        <div class="mx-3 h-px bg-surface-700" aria-hidden="true"></div>
+                        <button id="map-zoom-out" type="button" aria-label="Zoom out" title="Zoom out" class="tap-48 map-ctl-btn w-12 h-12 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-minus" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <hr role="separator" class="w-8 border-surface-700">
+                    <button onclick="toggleTacticalMode()" id="tactical-btn" aria-label="Drive Mode / Map Mode" class="tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono" title="Drive Mode / Map Mode">
+                        <i class="fa-solid fa-compass text-lg md:text-xl" aria-hidden="true"></i>
+                    </button>
+                    <button onclick="window.radarOverlayToggle && window.radarOverlayToggle()" id="radar-overlay-btn" aria-label="Toggle rain radar layer" aria-pressed="false" class="tap-48 map-ctl-btn w-12 h-12 rounded-xl flex items-center justify-center" title="Map details: rain radar overlay">
+                        <i class="fa-solid fa-layer-group text-base md:text-lg" aria-hidden="true"></i>
+                    </button>
+                    <button onclick="openMagCalModal()" id="magcal-btn" aria-label="Calibrate Compass" class="tap-48 map-ctl-btn w-12 h-12 rounded-xl flex items-center justify-center" title="Calibrate Compass (figure-8 pattern)">
+                        <i class="fa-solid fa-compass text-base md:text-lg" aria-hidden="true"></i>
                     </button>
                 </div>
-                <button onclick="toggleTacticalMode()" id="tactical-btn" class="bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono" title="Drive Mode / Map Mode">
-                    <i class="fa-solid fa-compass text-lg md:text-xl"></i>
-                </button>
-                <button onclick="window.radarOverlayToggle && window.radarOverlayToggle()" id="radar-overlay-btn" aria-label="Toggle rain radar layer" aria-pressed="false" class="tap-48 bg-surface-800 border-2 border-surface-700 text-gray-400 hover:text-brand-blue hover:border-brand-blue w-11 h-11 rounded-full flex items-center justify-center transition-all shadow-sm" title="Map details: rain radar overlay">
-                    <i class="fa-solid fa-layer-group text-base md:text-lg" aria-hidden="true"></i>
-                </button>
-                <button onclick="openMagCalModal()" id="magcal-btn" class="tap-48 bg-surface-800 border-2 border-surface-700 text-gray-400 hover:text-brand-purple hover:border-brand-purple w-11 h-11 rounded-full flex items-center justify-center transition-all shadow-sm" title="Calibrate Compass (figure-8 pattern)">
-                    <i class="fa-solid fa-compass text-base md:text-lg"></i>
-                </button>
             </div>
         </div>
     </div>
@@ -1034,7 +1049,7 @@ grid inside #sec-telemetry, not the page landmark. -->
     <div id="sec-intel" class="hidden w-full bg-surface-900 border-4 border-surface-800 rounded-2xl p-4 md:p-6 flex flex-col mt-2 transition-all duration-300 overflow-hidden">
         <div class="mb-4 flex items-center justify-between">
             <span class="text-sm font-bold uppercase tracking-widest text-brand-teal"><i class="fa-solid fa-route mr-2"></i> En-Route Intelligence</span>
-            <button onclick="toggleFocus('sec-intel')" aria-label="Focus Intel" class="tap-48 w-11 h-11 flex items-center justify-center text-brand-teal hover:text-white transition-colors"><i class="fa-solid fa-expand text-lg" id="icon-sec-intel"></i></button>
+            <button onclick="toggleFocus('sec-intel')" aria-label="Focus Intel" class="tap-48 w-11 h-11 flex items-center justify-center rounded-xl text-brand-teal hover:text-white hover:bg-surface-800 transition-colors"><i class="fa-solid fa-expand text-lg" id="icon-sec-intel"></i></button>
         </div>
 <div id="timeline-container" class="pb-2 no-select w-full"></div>
 </div>
@@ -1045,9 +1060,9 @@ grid inside #sec-telemetry, not the page landmark. -->
          resized on focus open via toggleFocus). -->
 
     <div id="fuel-settings-modal" role="dialog" aria-modal="true" aria-labelledby="fuel-settings-title" class="hidden fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
-        <div class="bg-surface-900 border-4 border-brand-orange rounded-2xl p-6 max-w-sm w-full shadow-[0_0_30px_rgba(245,158,11,0.3)] max-h-[90vh] overflow-y-auto">
+        <div class="bg-surface-900 border-4 border-brand-orange rounded-2xl p-6 max-w-sm w-full shadow-[0_0_30px_rgba(245,158,11,0.3)] max-h-[90vh] flex flex-col">
             <h2 id="fuel-settings-title" class="text-xl font-black text-brand-orange uppercase tracking-widest mb-4"><i class="fa-solid fa-gas-pump"></i> Pit Stop Parameters</h2>
-            <div class="space-y-3 font-mono" id="fuel-modal-accordion">
+            <div class="space-y-3 font-mono overflow-y-auto flex-1 -mr-1 pr-1" id="fuel-modal-accordion">
                 <!-- FUELS SECTION -->
                 <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-brand-orange/50" open>
                     <summary class="flex items-center justify-between p-3 cursor-pointer select-none list-none hover:bg-surface-700/40 transition-colors">
@@ -1130,9 +1145,9 @@ grid inside #sec-telemetry, not the page landmark. -->
                 </details>
 
                 <!-- ROUTING SECTION -->
-                <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-surface-600/50">
+                <details class="group border border-surface-700 rounded-lg bg-surface-800/50 open:border-brand-orange/50">
                     <summary class="flex items-center justify-between p-3 cursor-pointer select-none list-none hover:bg-surface-700/40 transition-colors">
-                        <span class="flex items-center gap-2 text-sm font-bold text-gray-300 uppercase tracking-widest">
+                        <span class="flex items-center gap-2 text-sm font-bold text-brand-orange uppercase tracking-widest">
                             <i class="fa-solid fa-route"></i> Routing
                         </span>
                         <i class="fa-solid fa-chevron-down text-gray-400 transition-transform group-open:rotate-180"></i>
@@ -1165,18 +1180,20 @@ grid inside #sec-telemetry, not the page landmark. -->
                     </div>
                 </details>
 
-                <!-- OFFICIAL SOURCE -->
-                <div class="flex justify-between items-center bg-surface-800 p-3 rounded-lg border border-surface-600">
-                    <div>
-                        <span class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest">Verify 24/7 & Stock</span>
-                        <span class="block text-xs font-black text-brand-orange uppercase tracking-widest mt-0.5">Official Source</span>
-                    </div>
-                    <button id="btn-official-locator" aria-label="Open Official Locator" class="bg-brand-orange/20 text-brand-orange hover:bg-brand-orange hover:text-black px-3 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-colors shadow-sm flex items-center gap-2">
-                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Open
-                    </button>
-                </div>
             </div>
-            <div class="flex flex-col sm:flex-row gap-3 sm:justify-end mt-6">
+            <!-- OFFICIAL SOURCE (1.17.16 UI pass: pinned with the footer
+                 below the scroll region — inside the scroller it half-cut
+                 at the viewport edge) -->
+            <div class="flex justify-between items-center bg-surface-800 p-3 rounded-lg border border-surface-600 mt-3 shrink-0">
+                <div>
+                    <span class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest">Verify 24/7 & Stock</span>
+                    <span class="block text-xs font-black text-brand-orange uppercase tracking-widest mt-0.5">Official Source</span>
+                </div>
+                <button id="btn-official-locator" aria-label="Open Official Locator" class="bg-brand-orange/20 text-brand-orange hover:bg-brand-orange hover:text-black px-3 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-colors shadow-sm flex items-center gap-2">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Open
+                </button>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3 sm:justify-end mt-6 shrink-0">
                 <button onclick="closeModal('fuel-settings-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Close</button>
                 <button id="save-fuel-btn" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-brand-orange text-black font-black rounded-lg hover:bg-orange-500 transition-colors uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(245,158,11,0.5)]">Save Config</button>
             </div>
@@ -1189,9 +1206,9 @@ grid inside #sec-telemetry, not the page landmark. -->
             <!-- 1.17.13: role=status so the up-to-12s purge narration reaches screen readers (the buttons disable, focus drops, and nothing was announced before). -->
             <p id="purge-confirm-text" role="status" aria-live="polite" class="text-gray-300 font-mono text-sm mb-6">This will completely wipe current session configurations, clear all cached data, and restart the system. Proceed?</p>
             <p id="purge-gps-hint" role="status" aria-live="polite" class="hidden"></p>
-            <div class="flex flex-col sm:flex-row gap-3 sm:justify-end">
-                <button id="purge-cancel-btn" onclick="closeModal('custom-modal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Cancel</button>
-                <button id="purge-confirm-btn" onclick="executePurge()" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-brand-red text-white font-black rounded-lg transition-all uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(239,68,68,0.5)]">Purge All</button>
+            <div class="flex gap-2">
+                <button id="purge-cancel-btn" onclick="closeModal('custom-modal')" class="flex-1 px-4 py-3 bg-surface-800 text-gray-300 font-bold rounded-lg hover:bg-surface-700 transition-colors uppercase tracking-widest text-sm">Cancel</button>
+                <button id="purge-confirm-btn" onclick="executePurge()" class="flex-1 px-4 py-3 bg-brand-red text-white font-black rounded-lg transition-all uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(239,68,68,0.5)]">Purge All</button>
             </div>
         </div>
     </div>
@@ -2448,13 +2465,14 @@ grid inside #sec-telemetry, not the page landmark. -->
             },
 
             // Coverage-aware health: partial degradation reads as degraded, not healthy.
-            // Also rejects all-zero arrays (sentinel output from Open-Meteo when a model
-            // is out-of-region or temporarily faulted) — without this guard a dead
-            // model masquerades as 100% healthy / dry since every cell passes the
-            // non-null check. We require the array to have at least one strictly-
-            // positive value to be considered "live"; the dry-but-real case (whole
-            // week clear sky) is statistically negligible over a 48h hourly sample
-            // — most regions have at least one forecast hour with > 0.01 mm precip.
+            // Var-aware sentinel semantics (1.17.16 review): an all-zero array
+            // flags sentinelDead HERE, but that alone never condemns a model —
+            // precip all-zero is a legitimate dry forecast (routine in dry
+            // season), while a FAULTED model zero-fills precip+temp+wind
+            // together. nodeHealth (39) takes the best effective coverage
+            // across the three variables, so a dry model stays healthy via
+            // temp/wind and only the all-vars-zero fault reads as down.
+            // Precip-only consumers must NOT null on this probe alone.
             // N3: optional now-window — when nowIdx >= 0, coverage is measured
             // over a +-halfWindow-hour slice around "now" instead of the full
             // 48h array, so the badge reflects whether the node is alive NOW
@@ -2476,24 +2494,34 @@ grid inside #sec-telemetry, not the page landmark. -->
                     }
                 }
                 const coveragePct = (valid / len) * 100;
-                // All-zero sentinel — count as unhealthy. The 1e-9 floor prevents a
-                // fp-noise false negative where -0.0 + 0.0 == 1e-15 or similar.
-                // A fully-zero forecast is a real clear forecast, not an invalid
-                // sentinel. Only missing/non-finite cells should be excluded.
-                const sentinelDead = false;
+                // All-zero sentinel probe (finite cells only). The 1e-9 floor
+                // prevents an fp-noise false negative where -0.0 + 0.0 == 1e-15.
+                // Consumers: nodeHealth best-of-var effective coverage (above);
+                // precip-only paths must not treat this alone as dead.
+                const sentinelDead = valid > 0 && sumAbs < 1e-9;
                 const healthy = !sentinelDead && coveragePct >= this.HEALTH_DEGRADED_PCT;
                 return { healthy, coveragePct: sentinelDead ? 0 : coveragePct, sentinelDead };
             },
 
-            // Early-exit sentinel check for the route-timeline prefilter. The full
-            // checkHealth() costs a whole-array pass (168 cells x 4 models x 99
-            // waypoints per render); the timeline prefilter only consumes the
-            // boolean. Real forecast arrays almost always contain a positive cell
-            // within the first few slots, so the scan terminates after a handful
-            // of reads. Fully-zero arrays are valid clear forecasts.
+            // Early-exit all-zero probe (boolean-only consumer). Real arrays
+            // almost always contain a nonzero cell within the first few
+            // slots, so the scan terminates after a handful of reads.
+            // WARNING (1.17.16): precip all-zero is a VALID dry vote — this
+            // probe alone must never null a precip model; fault exclusion
+            // happens cross-variable in checkHealth/nodeHealth.
             isSentinelDead(arr) {
-                void arr;
-                return false;
+                if (!arr || !Array.isArray(arr) || arr.length === 0) return false;
+                let valid = 0, sumAbs = 0;
+                const len = arr.length;
+                for (let i = 0; i < len; i++) {
+                    const v = arr[i];
+                    if (this._finiteNumber(v)) {
+                        valid++;
+                        sumAbs += Math.abs(v);
+                        if (sumAbs >= 1e-9) return false;
+                    }
+                }
+                return valid > 0;
             },
 
             // Continuous wetness contribution for one precip value. Returns 0..1.
@@ -3070,6 +3098,10 @@ grid inside #sec-telemetry, not the page landmark. -->
         // an in-flight promise exists, second callers await it instead of
         // duplicating the network + render work (boot-race fix).
         let _fetchInFlight = null;
+        // 1.17.16: generation counter for keyed coalescing — a run superseded
+        // by a different-coordinate fetch drops its payload at the await
+        // boundaries instead of rendering/persisting stale coords last.
+        let _fetchSeq = 0;
 
         // Lazy-loaded fuel stations module
         let _fuelStationsModule = null;
@@ -3640,6 +3672,22 @@ let delta = heading - state.lastHeading;
         const MAP_ROT_SELF_CONSISTENT_DEG = 25; // repeat tolerance: a real turn sustains its
                                               // new course on the NEXT fix, a glitch does not
 
+        // 1.17.16: single re-arm entry for the visual loop. The loop stops
+        // rescheduling itself on its exits (hidden / no map / stationary
+        // pre-exit) to save battery, so every path that makes live work
+        // possible again MUST come through here: GPS fix, initMap, mode
+        // entry/re-lock, tab-visible. Boot alone is NOT sufficient — runApp
+        // queues the loop before the map/first fix on a cold boot, and the
+        // first frame's no-map exit used to kill the loop until a tab
+        // hide/show (PR #1 regression — its "GPS fixes re-arm" comment
+        // named a path that did not exist).
+        function ensureSmoothVisualsLoop() {
+            if (!state.mapObj || !state.autoCoords || state._smoothLoopActive) return;
+            lastVisualFrameTime = performance.now();
+            state._smoothLoopActive = true;
+            requestAnimationFrame(smoothVisualsLoop);
+        }
+
         function smoothVisualsLoop(time) {
             // Do not reschedule when hidden — idle ~15% battery/hour saved.
             // The visibilitychange listener restarts the loop when the tab is visible.
@@ -3647,8 +3695,9 @@ let delta = heading - state.lastHeading;
                 state._smoothLoopActive = false;
                 return;
             }
-            // Reschedule only while live work remains. The stationary/idle
-            // pre-exit below stops the loop; GPS fixes re-arm it on new motion.
+            // Reschedule only while live work remains (end of loop). The
+            // exits below stop the loop; ensureSmoothVisualsLoop() re-arms
+            // it from GPS fixes, initMap, mode entry, and tab-visible.
             const dt = Math.min(time - lastVisualFrameTime, 32);
             lastVisualFrameTime = time;
             if (!state.mapObj || !state.autoCoords) {
@@ -5648,6 +5697,7 @@ let delta = heading - state.lastHeading;
                     if (effHeading !== null && !isNaN(effHeading)) window.__METEO_CORE_STATE.gnssHeading = effHeading;
                     triggerRenderPipeline();
                     state.autoCoords = { lat, lon };
+                    ensureSmoothVisualsLoop(); // 1.17.16: revive a loop stopped by an exit (stationary pre-exit)
 
                     if (!state.mapObj) {
                         initMap(lat, lon);
@@ -5945,11 +5995,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.gpsWatchId = null;
             } else if (document.visibilityState === 'visible') {
                 if (!state.gpsWatchId) startBackgroundTracking();
-                if (state.mapObj && !state._smoothLoopActive) {
-                    lastVisualFrameTime = performance.now();
-                    state._smoothLoopActive = true;
-                    requestAnimationFrame(smoothVisualsLoop);
-                }
+                ensureSmoothVisualsLoop(); // 1.17.16: single re-arm entry (was an inline duplicate)
             }
         });
         document.addEventListener('pagehide', () => {
@@ -5994,12 +6040,13 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
             clearRecenter();
             if (state.tacticalMode > 0 && state.autoCoords) {
                 state.isMapLocked = true;
+                ensureSmoothVisualsLoop(); // 1.17.16: a re-lock is live-work-again, like mode entry
                 // 1.17.7: restore the Drive Mode button on a silent re-lock.
                 // dragstart swaps it to the grey crosshairs; without this the
                 // button lied about being unlocked after every auto-relock
                 // (pre-existing, masked by the old chip's feedback).
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
-                updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
+                updateClass(DOM.tacticalBtn, `tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono`);
                 DOM.tacticalBtn.setAttribute('aria-pressed', 'true');
                 DOM.tacticalBtn.setAttribute('aria-label', 'Drive Mode active. Switch to Map Mode');
                 const seedRot = (state.mapObj.getZoom() < DRIVE_NORTH_Z || state.visual.heading === null)
@@ -6057,23 +6104,27 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
         // it contradicted the documented free-zoom Drive Mode contract
         // (1.12.0): at speed the target fell to z16, so the map zoomed OUT on
         // its own, and a manual overview was overridden after 5 s. Drive Mode
-        // now opens one level closer (z19) and NEVER changes zoom by itself —
-        // only the driver's gesture or a genuine navigation start moves it.
-        const DRIVE_ENTRY_ZOOM = 19;
+        // now opens at the close fixed framing (z18) and NEVER changes zoom
+        // by itself — only the driver's gesture or a genuine navigation
+        // start moves it. (PR #1's z19 reverted 1.17.16: ~4x tile fetches
+        // vs z18 against the 50MB SW budget; street-level framing lost
+        // navigation context in screenshot review.)
+        const DRIVE_ENTRY_ZOOM = 18;
 
         window.applyTacticalMode = function() {
             if (!state.mapObj) return;
+            ensureSmoothVisualsLoop(); // 1.17.16: mode entry wakes a loop stopped by an exit
             if (state.tacticalMode > 0) {
                 state.isMapLocked = true;
                 if (state.scaleCtrl) state.scaleCtrl.addTo(state.mapObj);
                 // DRIVE MODE — heading-up, GPS-locked, free pinch zoom.
-                // 1.17.15: one close, fixed entry framing (z19). No speed
+                // 1.17.5 contract restored 1.17.16: one close, fixed entry framing (z18). No speed
                 // ladder, no timed auto-return — zoom is the driver's. The
                 // DRIVE_NORTH_Z threshold still eases rotation to north-up if
                 // the driver zooms well out.
                 const targetZoom = DRIVE_ENTRY_ZOOM;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
-                updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
+                updateClass(DOM.tacticalBtn, `tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono`);
                 // 1.17.13 (a11y sweep): expose mode state + the action's name.
                 DOM.tacticalBtn.setAttribute('aria-pressed', 'true');
                 DOM.tacticalBtn.setAttribute('aria-label', 'Drive Mode active. Switch to Map Mode');
@@ -6116,7 +6167,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 // 0deg until the next 0.1-degree heading change.
                 state.lastCssHeading = null;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-map text-lg md:text-xl"></i>`);
-                updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-brand-purple text-brand-purple w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-all font-mono");
+                updateClass(DOM.tacticalBtn, "tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono");
                 DOM.tacticalBtn.setAttribute('aria-pressed', 'false');
                 DOM.tacticalBtn.setAttribute('aria-label', 'Map Mode active. Switch to Drive Mode');
                 if (state.currentRouteCoords && state.currentRouteCoords.length > 0) {
@@ -6143,6 +6194,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
             // the animation on for every realistic gesture.
             state.mapObj = L.map('hud-map', { zoomControl: false, scrollWheelZoom: false, touchZoom: false, zoomAnimationThreshold: 6 }).setView([lat, lon], 14);
             state.lastSetViewLat = lat; state.lastSetViewLon = lon; state._lastSetViewTS = performance.now();
+            ensureSmoothVisualsLoop(); // 1.17.16: cold-boot arming point — the boot-queued loop died on its no-map exit before initMap existed
             const zoomBy = (delta) => {
                 const map = state.mapObj;
                 if (!map) return;
@@ -6399,7 +6451,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // its tiles answered "API KEY REQUIRED" (probe doctrine — caught
             // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 19,
+                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
                 // 1.17.9: detectRetina OFF. Measured 30 tile requests for two
                 // wheel steps at DPR 3 — Leaflet's retina mode requests zoom+1
                 // tiles (4× the fetches) for crispness the driver cannot use at
@@ -6471,7 +6523,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                     state._panRotateHookInstalled = true;
                 }
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-location-crosshairs text-xl md:text-2xl opacity-70 hover:opacity-100 transition-opacity"></i>`);
-                updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-surface-600 text-gray-400 w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center transition-all font-mono");
+                updateClass(DOM.tacticalBtn, "tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono");
                 DOM.tacticalBtn.setAttribute('aria-pressed', 'false');
                 DOM.tacticalBtn.setAttribute('aria-label', 'Map unlocked. Re-lock to Drive Mode');
             });
@@ -7399,13 +7451,10 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                 const baseNowIndex = waypointNowIndex;
                 const mH = (m && m.hourly) ? m.hourly : null;
                 const precipModels = mH ? WeatherEnsemble.extractModelArrays(mH, 'precipitation') : [];
-                // Pre-filter sentinel-dead precip arrays (all-zero Open-Meteo out-of-region
-                // pattern) so the renormalisation math excludes them as nulls. Mirrors the
-                // dashboard consensus path. PERF: uses the early-exit isSentinelDead
-                // (boolean-only consumer) instead of checkHealth's full-array pass.
-                for (const _m of WeatherEnsemble.models) {
-                    if (precipModels[_m] && WeatherEnsemble.isSentinelDead(precipModels[_m])) precipModels[_m] = null;
-                }
+                // 1.17.16 review: precip all-zero arrays are VALID dry votes
+                // and are NOT pre-filtered to null here (mirrors the
+                // dashboard path in 39) — fault exclusion is cross-variable
+                // (checkHealth/nodeHealth), never precip-only.
                 // Wetness verdict — current-hour only, matching the dashboard's
                 // `hourlyAgreement[0]` instead of a 3-hour rolling average. The rolling
                 // average was incompatible with dashboard verdicts: light showers that
@@ -8479,14 +8528,11 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // silently toward "STABLE" even when the actually-live models agreed on rain.
             await yieldToMain();
             if (state.telemetryCache && Number.isFinite(state.telemetryCache.lat)) WeatherEnsemble.setActiveWeights(state.telemetryCache.lat, state.telemetryCache.lon); // 1.17.12: same re-assert as above
-            for (const _m of WeatherEnsemble.models) {
-                const a = precipModels[_m];
-                // OPT-1.4.1: isSentinelDead is the exact sentinelDead probe extracted
-                // from checkHealth (sumAbs < 1e-9 && valid > 0) without building the
-                // full health record — checkHealth was allocating a coveragePct
-                // computation + object per dead-model check per render pass.
-                if (a && WeatherEnsemble.isSentinelDead(a)) precipModels[_m] = null;
-            }
+            // 1.17.16 review: precip all-zero arrays are VALID dry votes and
+            // are NOT nulled here (the pre-PR sentinel prefilter dropped dry
+            // models from the consensus on every dry day). A faulted model
+            // zero-fills precip+temp+wind together — caught cross-variable
+            // by checkHealth/nodeHealth below, not per-variable here.
             // Full-vector blended wetness band over the slice — consumed by
             // renderChart (which uses .map() over the full vector to build the
             // chart's wetness datasets) and by `incomingRain` lookahead (which
@@ -10006,6 +10052,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // processTelemetryPayload run) while letting each caller await the same result.
             const fetchKey = `${Number(lat).toFixed(5)}|${Number(lon).toFixed(5)}|${skipReverseGeo ? 1 : 0}`;
             if (_fetchInFlight && _fetchInFlight.key === fetchKey) return _fetchInFlight.promise;
+            const mySeq = ++_fetchSeq;
             const fetchRun = (async () => {
                 try {
                     // 1.17.12: lastHudLat/lastHudLon are NOT stamped here anymore
@@ -10110,6 +10157,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                             // the catch runs the offline failover.
                             const dAll = await rAll.json();
                             clearTimeout(budgetTimerId);
+                            if (mySeq !== _fetchSeq) return; // 1.17.16: superseded by a newer-coordinate fetch — drop stale payload
                             // 1.16.4: the bundle + body read landed — network is alive;
                             // reset the offline backoff streak (see the GPS-tick
                             // trigger's _retryFloorMs).
@@ -10257,6 +10305,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                                         _radarStale ? fetchRadarSample(lat, lon) : null,
                                         _metarStale ? fetchMetarObs(lat, lon) : null
                                     ]);
+                                    if (mySeq !== _fetchSeq) return; // superseded during radar/METAR fetch
                                     if (_radarStale) {
                                         if (radarSample) {
                                             window.__METEO_CORE_STATE.radarNow = radarSample;
@@ -10354,6 +10403,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                                     fetchSiblingJSON('aq', `${CONFIG.aqApi}?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10,ozone&timezone=auto&forecast_days=1`),
                                     fetchSiblingJSON('marine', `${CONFIG.marineApi}?latitude=${lat}&longitude=${lon}&hourly=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,ocean_current_velocity,sea_surface_temperature&timezone=auto&forecast_days=2&timeformat=unixtime`)
                                 ]);
+                                if (mySeq !== _fetchSeq) return; // superseded — stale run must not publish/persist siblings
                                 // Stamp ONLY on partial success: a total failure
                                 // leaves the timestamp alone so the next tick
                                 // retries instead of showing '--' for 10 min.
@@ -11233,8 +11283,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                     !!restored.isFuelOnlyRoute, wps);
             }
 
-            state._smoothLoopActive = true;
-            requestAnimationFrame(smoothVisualsLoop);
+            ensureSmoothVisualsLoop(); // 1.17.16: no-ops until map+coords exist; initMap/GPS arm it otherwise
             if (state.autoCoords) {
                 initMap(state.autoCoords.lat, state.autoCoords.lon);
                 if (state.isMapLocked) window.applyTacticalMode();

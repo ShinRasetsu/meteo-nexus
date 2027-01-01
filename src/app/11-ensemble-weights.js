@@ -313,13 +313,14 @@
             },
 
             // Coverage-aware health: partial degradation reads as degraded, not healthy.
-            // Also rejects all-zero arrays (sentinel output from Open-Meteo when a model
-            // is out-of-region or temporarily faulted) — without this guard a dead
-            // model masquerades as 100% healthy / dry since every cell passes the
-            // non-null check. We require the array to have at least one strictly-
-            // positive value to be considered "live"; the dry-but-real case (whole
-            // week clear sky) is statistically negligible over a 48h hourly sample
-            // — most regions have at least one forecast hour with > 0.01 mm precip.
+            // Var-aware sentinel semantics (1.17.16 review): an all-zero array
+            // flags sentinelDead HERE, but that alone never condemns a model —
+            // precip all-zero is a legitimate dry forecast (routine in dry
+            // season), while a FAULTED model zero-fills precip+temp+wind
+            // together. nodeHealth (39) takes the best effective coverage
+            // across the three variables, so a dry model stays healthy via
+            // temp/wind and only the all-vars-zero fault reads as down.
+            // Precip-only consumers must NOT null on this probe alone.
             // N3: optional now-window — when nowIdx >= 0, coverage is measured
             // over a +-halfWindow-hour slice around "now" instead of the full
             // 48h array, so the badge reflects whether the node is alive NOW
@@ -341,24 +342,34 @@
                     }
                 }
                 const coveragePct = (valid / len) * 100;
-                // All-zero sentinel — count as unhealthy. The 1e-9 floor prevents a
-                // fp-noise false negative where -0.0 + 0.0 == 1e-15 or similar.
-                // A fully-zero forecast is a real clear forecast, not an invalid
-                // sentinel. Only missing/non-finite cells should be excluded.
-                const sentinelDead = false;
+                // All-zero sentinel probe (finite cells only). The 1e-9 floor
+                // prevents an fp-noise false negative where -0.0 + 0.0 == 1e-15.
+                // Consumers: nodeHealth best-of-var effective coverage (above);
+                // precip-only paths must not treat this alone as dead.
+                const sentinelDead = valid > 0 && sumAbs < 1e-9;
                 const healthy = !sentinelDead && coveragePct >= this.HEALTH_DEGRADED_PCT;
                 return { healthy, coveragePct: sentinelDead ? 0 : coveragePct, sentinelDead };
             },
 
-            // Early-exit sentinel check for the route-timeline prefilter. The full
-            // checkHealth() costs a whole-array pass (168 cells x 4 models x 99
-            // waypoints per render); the timeline prefilter only consumes the
-            // boolean. Real forecast arrays almost always contain a positive cell
-            // within the first few slots, so the scan terminates after a handful
-            // of reads. Fully-zero arrays are valid clear forecasts.
+            // Early-exit all-zero probe (boolean-only consumer). Real arrays
+            // almost always contain a nonzero cell within the first few
+            // slots, so the scan terminates after a handful of reads.
+            // WARNING (1.17.16): precip all-zero is a VALID dry vote — this
+            // probe alone must never null a precip model; fault exclusion
+            // happens cross-variable in checkHealth/nodeHealth.
             isSentinelDead(arr) {
-                void arr;
-                return false;
+                if (!arr || !Array.isArray(arr) || arr.length === 0) return false;
+                let valid = 0, sumAbs = 0;
+                const len = arr.length;
+                for (let i = 0; i < len; i++) {
+                    const v = arr[i];
+                    if (this._finiteNumber(v)) {
+                        valid++;
+                        sumAbs += Math.abs(v);
+                        if (sumAbs >= 1e-9) return false;
+                    }
+                }
+                return valid > 0;
             },
 
             // Continuous wetness contribution for one precip value. Returns 0..1.

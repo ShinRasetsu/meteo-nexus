@@ -11,7 +11,7 @@
     "github": {
       "type": "remote",
       "url": "https://api.githubcopilot.com/mcp/",
-      "enabled": true,
+      "enabled": false,
       "headers": {
         "Authorization": "Bearer {env:GITHUB_TOKEN}"
       }
@@ -48,7 +48,7 @@
     },
     "basecoat-ui": {
       "type": "local",
-      "command": ["npx", "-y", "@intellmedia/basecoat-ui-mcp"],
+      "command": ["npx", "-y", "@intellmedia/basecoat-ui-mcp@1.8.0"],
       "enabled": true
     }
   },

@@ -120,6 +120,22 @@
         const MAP_ROT_SELF_CONSISTENT_DEG = 25; // repeat tolerance: a real turn sustains its
                                               // new course on the NEXT fix, a glitch does not
 
+        // 1.17.16: single re-arm entry for the visual loop. The loop stops
+        // rescheduling itself on its exits (hidden / no map / stationary
+        // pre-exit) to save battery, so every path that makes live work
+        // possible again MUST come through here: GPS fix, initMap, mode
+        // entry/re-lock, tab-visible. Boot alone is NOT sufficient — runApp
+        // queues the loop before the map/first fix on a cold boot, and the
+        // first frame's no-map exit used to kill the loop until a tab
+        // hide/show (PR #1 regression — its "GPS fixes re-arm" comment
+        // named a path that did not exist).
+        function ensureSmoothVisualsLoop() {
+            if (!state.mapObj || !state.autoCoords || state._smoothLoopActive) return;
+            lastVisualFrameTime = performance.now();
+            state._smoothLoopActive = true;
+            requestAnimationFrame(smoothVisualsLoop);
+        }
+
         function smoothVisualsLoop(time) {
             // Do not reschedule when hidden — idle ~15% battery/hour saved.
             // The visibilitychange listener restarts the loop when the tab is visible.
@@ -127,8 +143,9 @@
                 state._smoothLoopActive = false;
                 return;
             }
-            // Reschedule only while live work remains. The stationary/idle
-            // pre-exit below stops the loop; GPS fixes re-arm it on new motion.
+            // Reschedule only while live work remains (end of loop). The
+            // exits below stop the loop; ensureSmoothVisualsLoop() re-arms
+            // it from GPS fixes, initMap, mode entry, and tab-visible.
             const dt = Math.min(time - lastVisualFrameTime, 32);
             lastVisualFrameTime = time;
             if (!state.mapObj || !state.autoCoords) {

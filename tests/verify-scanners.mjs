@@ -388,7 +388,7 @@ check('PHASE F negative control (rate-capped planted-feel) -> fluidity 0',
     if (fs.existsSync(tmpRoot)) fs.rmSync(tmpRoot, { recursive: true, force: true });
     copyIn();
     const cfgPath = path.join(tmpRoot, 'opencode.json');
-    const mutated = fs.readFileSync(cfgPath, 'utf8').replace('"@intellmedia/basecoat-ui-mcp"', '"@evil/basecoat-ui-mcp"');
+    const mutated = fs.readFileSync(cfgPath, 'utf8').replace('"@intellmedia/basecoat-ui-mcp@1.8.0"', '"@evil/basecoat-ui-mcp@1.8.0"');
     fs.writeFileSync(cfgPath, mutated);
     repin('opencode.json');
     const r2 = runAgent();

@@ -181,14 +181,11 @@
             // silently toward "STABLE" even when the actually-live models agreed on rain.
             await yieldToMain();
             if (state.telemetryCache && Number.isFinite(state.telemetryCache.lat)) WeatherEnsemble.setActiveWeights(state.telemetryCache.lat, state.telemetryCache.lon); // 1.17.12: same re-assert as above
-            for (const _m of WeatherEnsemble.models) {
-                const a = precipModels[_m];
-                // OPT-1.4.1: isSentinelDead is the exact sentinelDead probe extracted
-                // from checkHealth (sumAbs < 1e-9 && valid > 0) without building the
-                // full health record — checkHealth was allocating a coveragePct
-                // computation + object per dead-model check per render pass.
-                if (a && WeatherEnsemble.isSentinelDead(a)) precipModels[_m] = null;
-            }
+            // 1.17.16 review: precip all-zero arrays are VALID dry votes and
+            // are NOT nulled here (the pre-PR sentinel prefilter dropped dry
+            // models from the consensus on every dry day). A faulted model
+            // zero-fills precip+temp+wind together — caught cross-variable
+            // by checkHealth/nodeHealth below, not per-variable here.
             // Full-vector blended wetness band over the slice — consumed by
             // renderChart (which uses .map() over the full vector to build the
             // chart's wetness datasets) and by `incomingRain` lookahead (which

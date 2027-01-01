@@ -1,0 +1,11 @@
+# Byte-exact reasons (1.17.16): scripts/build-app.mjs counts fragment
+# bytes against src/app/manifest.json and sanity.test.js multi-line pins
+# assume LF. A CRLF checkout (core.autocrlf=true on Windows) breaks
+# build:app:check and sanity even on a clean tree — force LF for text.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.gif binary
+*.bat text eol=crlf

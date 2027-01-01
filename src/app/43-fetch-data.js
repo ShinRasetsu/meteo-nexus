@@ -17,6 +17,7 @@
             // processTelemetryPayload run) while letting each caller await the same result.
             const fetchKey = `${Number(lat).toFixed(5)}|${Number(lon).toFixed(5)}|${skipReverseGeo ? 1 : 0}`;
             if (_fetchInFlight && _fetchInFlight.key === fetchKey) return _fetchInFlight.promise;
+            const mySeq = ++_fetchSeq;
             const fetchRun = (async () => {
                 try {
                     // 1.17.12: lastHudLat/lastHudLon are NOT stamped here anymore
@@ -121,6 +122,7 @@
                             // the catch runs the offline failover.
                             const dAll = await rAll.json();
                             clearTimeout(budgetTimerId);
+                            if (mySeq !== _fetchSeq) return; // 1.17.16: superseded by a newer-coordinate fetch — drop stale payload
                             // 1.16.4: the bundle + body read landed — network is alive;
                             // reset the offline backoff streak (see the GPS-tick
                             // trigger's _retryFloorMs).
@@ -268,6 +270,7 @@
                                         _radarStale ? fetchRadarSample(lat, lon) : null,
                                         _metarStale ? fetchMetarObs(lat, lon) : null
                                     ]);
+                                    if (mySeq !== _fetchSeq) return; // superseded during radar/METAR fetch
                                     if (_radarStale) {
                                         if (radarSample) {
                                             window.__METEO_CORE_STATE.radarNow = radarSample;
@@ -365,6 +368,7 @@
                                     fetchSiblingJSON('aq', `${CONFIG.aqApi}?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10,ozone&timezone=auto&forecast_days=1`),
                                     fetchSiblingJSON('marine', `${CONFIG.marineApi}?latitude=${lat}&longitude=${lon}&hourly=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,ocean_current_velocity,sea_surface_temperature&timezone=auto&forecast_days=2&timeformat=unixtime`)
                                 ]);
+                                if (mySeq !== _fetchSeq) return; // superseded — stale run must not publish/persist siblings
                                 // Stamp ONLY on partial success: a total failure
                                 // leaves the timestamp alone so the next tick
                                 // retries instead of showing '--' for 10 min.

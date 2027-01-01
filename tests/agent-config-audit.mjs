@@ -51,7 +51,10 @@ const launches = {
   lighthouse: '@danielsogl/lighthouse-mcp',
   openstreetmap: '@cyanheads/openstreetmap-mcp-server',
   tailwindcss: 'tailwindcss-mcp-server',
-  'basecoat-ui': '@intellmedia/basecoat-ui-mcp',
+  // 1.17.16 MCP repair: pinned — latest tarball crashes ENOENT on missing
+  // dist/data/catalog/component-stacks.json (proven 2027-01-01); @1.8.0 is
+  // the doctrine-verified version (§12). Consciously revised per §1.6.
+  'basecoat-ui': '@intellmedia/basecoat-ui-mcp@1.8.0',
 };
 for (const [name, pkg] of Object.entries(launches)) {
   const s = (cfg.mcp || {})[name];

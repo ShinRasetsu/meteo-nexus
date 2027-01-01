@@ -89,13 +89,10 @@
                 const baseNowIndex = waypointNowIndex;
                 const mH = (m && m.hourly) ? m.hourly : null;
                 const precipModels = mH ? WeatherEnsemble.extractModelArrays(mH, 'precipitation') : [];
-                // Pre-filter sentinel-dead precip arrays (all-zero Open-Meteo out-of-region
-                // pattern) so the renormalisation math excludes them as nulls. Mirrors the
-                // dashboard consensus path. PERF: uses the early-exit isSentinelDead
-                // (boolean-only consumer) instead of checkHealth's full-array pass.
-                for (const _m of WeatherEnsemble.models) {
-                    if (precipModels[_m] && WeatherEnsemble.isSentinelDead(precipModels[_m])) precipModels[_m] = null;
-                }
+                // 1.17.16 review: precip all-zero arrays are VALID dry votes
+                // and are NOT pre-filtered to null here (mirrors the
+                // dashboard path in 39) — fault exclusion is cross-variable
+                // (checkHealth/nodeHealth), never precip-only.
                 // Wetness verdict — current-hour only, matching the dashboard's
                 // `hourlyAgreement[0]` instead of a 3-hour rolling average. The rolling
                 // average was incompatible with dashboard verdicts: light showers that

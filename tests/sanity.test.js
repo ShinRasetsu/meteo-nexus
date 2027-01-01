@@ -167,7 +167,12 @@ assertIncludes(html, "text-xl sm:text-2xl md:text-3xl", "header title scales dow
 assertIncludes(html, 'Focus Telemetry" class="tap-48', "telemetry expand button meets the 48px touch target");
 assertIncludes(html, "flex flex-col sm:flex-row gap-3 sm:justify-end", "modal footers stack full-width on portrait");
 assertIncludes(html, "text-base md:text-sm font-bold flex-1 min-w-0 sm:flex-none sm:w-44", "search input stays at least 16px on mobile (no iOS focus zoom) inside the responsive search pill");
-assertIncludes(html, "#geo-search-shell #geo-search-input::placeholder { color: #5f6368; }", "search pill uses readable placeholder contrast on its light surface");
+assertIncludes(html, "#geo-search-shell #geo-search-input::placeholder { color: #9ca3af; }", "search pill uses readable placeholder contrast on its dark surface (1.17.16 map UI fix: PR #1 light pill surface consciously REVISED per §1.6)");
+assertIncludes(html, 'id="map-control-panel" role="group" aria-label="Map controls" data-orientation="vertical"', "1.17.16 pass 2: map controls are ONE vertical button-group panel (Basecoat button-group doctrine via MCP — separate floating buttons looked pasted-on; consciously REVISES the pass-1 dark-glass pin per §1.6)");
+assertIncludes(html, ".map-ctl-btn:hover { background: #2a2a2a; color: #fff; }", "1.17.16 pass 2: panel controls are flat ghost buttons (hover fill only, no per-button chrome)");
+assertIncludes(html, 'id="map-zoom-controls" class="flex flex-col overflow-hidden rounded-xl"', "1.17.16: zoom pair is a vertical segmented group inside the panel, not a wide horizontal box over the pin");
+assertIncludes(html, "button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {", "1.17.16 UI pass: one global focus-ring language (was ad hoc per-surface)");
+assertIncludes(html, 'max-h-[90vh] flex flex-col', "1.17.16 UI pass: fuel modal scrolls its body with a pinned footer (SAVE CONFIG was clipped at the panel edge)");
 assertIncludes(html, "flex flex-wrap items-center gap-x-3 gap-y-1", "telemetry sub-line wraps instead of clipping on narrow screens");
 assertIncludes(html, "handleGeoSearch", "search results route through activateLiveNavigation");
 assertIncludes(html, "fetchRouteElevation", "route elevation batch fetch present");
@@ -731,17 +736,25 @@ assertIncludes(html, "self-null on fire (hygiene", "index.html 1.14.1: the 5s re
 assertIncludes(html, "_verdictLat: null, _verdictLon: null,", "index.html 1.14.1: verdict-coord scratch fields pre-declared in the state literal (hidden-class doctrine)");
 
 // sw.js — release-gate bump + tile eviction order (swSrc declared at line 543).
-assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v58'", "sw.js APP_CACHE v58 — closer Drive Mode map framing shell refresh (consciously revised per §1.6: v57 is already on deployed clients)");
+assertIncludes(swSrc, "const APP_CACHE = 'meteonexus-app-v59'", "sw.js APP_CACHE v59 — 1.17.16 visual-loop re-arm shell refresh (consciously revised per §1.6: v58 is already on deployed clients)");
 assertIncludes(swSrc, "keys.sort((a, b) => zoomOf(a) - zoomOf(b));", "sw.js 1.14.1: tile eviction sorts by NUMERIC zoom (coarse first) — the string sort evicted the z14-17 driving tiles before the coarse overviews, eating freshly prefetched route corridors");
 assertIncludes(swSrc, "url.hostname === 'tile.openstreetmap.org'", "sw.js exact tile hostname allowlist prevents lookalike hosts");
 assertIncludes(swSrc, "url.hostname === 'api.open-meteo.com'", "sw.js exact API hostname allowlist prevents cache poisoning lookalikes");
 assertIncludes(html, "const fetchKey = `${Number(lat).toFixed(5)}|${Number(lon).toFixed(5)}", "fetchData coalesces only matching coordinates, not unrelated concurrent locations");
 assertIncludes(html, "const radarFrameAge = _rd && Number.isFinite(_rd.frameTime)", "radar verdict rejects future timestamps and non-finite radar frames");
 assertIncludes(html, "if (!this._finiteNumber(v)) continue;", "ensemble model aggregation excludes NaN and Infinity values");
-assertIncludes(html, "const sentinelDead = false;", "zero-precipitation ensemble arrays remain valid clear forecasts");
+assertIncludes(html, "const sentinelDead = valid > 0 && sumAbs < 1e-9;", "1.17.16 review: checkHealth restores the all-zero sentinel probe as a CROSS-VAR fault signature (precip-only all-zero stays a valid dry vote via best-of-var health; precip prefilters no longer null on it) — consciously REVISED per §1.6");
+assertIncludes(html, "const mySeq = ++_fetchSeq;", "1.17.16: fetchData runs are generation-sequenced so a superseded different-coordinate run cannot render/persist stale coords last");
+assertIncludes(html, "if (mySeq !== _fetchSeq) return;", "1.17.16: stale fetch runs drop their payload at the await boundaries (post-body, post-radar, post-siblings)");
 assertIncludes(html, "temperature_2m:     blendNow.value !== null ? blendNow.value : null", "offline normalization does not fabricate zero-temperature observations");
 assertIncludes(html, "'noopener,noreferrer'", "external navigation uses noopener/noreferrer protections");
 assertIncludes(html, "state._smoothLoopActive = true;\n            requestAnimationFrame(smoothVisualsLoop);\n        }\n", "visual loop reschedules after all mode-specific work so Map Mode and unlocked states keep heading/telemetry updates");
+assertIncludes(html, "function ensureSmoothVisualsLoop() {", "1.17.16: visual loop has a single re-arm entry (PR #1 exit-at-top redesign could strand it dead)");
+assertIncludes(html, "if (!state.mapObj || !state.autoCoords || state._smoothLoopActive) return;", "1.17.16: re-arm helper no-ops until map+coords exist and never double-schedules");
+assertIncludes(html, "state.autoCoords = { lat, lon };\n                    ensureSmoothVisualsLoop();", "1.17.16: every accepted GPS fix re-arms a loop stopped by the stationary pre-exit");
+assertIncludes(html, "ensureSmoothVisualsLoop(); // 1.17.16: cold-boot arming point", "1.17.16: initMap arms the loop (cold boot queues it before the map exists)");
+assertIncludes(html, "ensureSmoothVisualsLoop(); // 1.17.16: mode entry wakes a loop stopped by an exit", "1.17.16: Drive/Map mode entry re-arms the dormant loop");
+assertIncludes(html, "ensureSmoothVisualsLoop(); // 1.17.16: a re-lock is live-work-again, like mode entry", "1.17.16: silent re-lock re-arms the loop like mode entry");
 
 // ---------------------------------------------------------------------------
 // MCP tooling doctrine retention (AGENTS.md §12 + opencode.json mcp block)
@@ -895,7 +908,7 @@ assertIncludes(html, "second prefetch fence", "index.html 1.16.1: purge re-abort
 assertIncludes(html, "clear the race timer on settle", "index.html 1.16.1: readBodyOrNull clears its timer + debugs catches");
 assertIncludes(swSrc, "batched size collection first", "sw.js 1.16.1: tile eviction batches size collection (PF-2 class)");
 assertIncludes(swSrc, "bounded-batch match (PF-2 class)", "sw.js 1.16.1: API eviction batches matches (PF-2 class)");
-assertIncludes(swSrc, "meteonexus-app-v58", "sw.js closer map-framing follow-up: APP_CACHE v58 — the corrected shell needs a new cache key or deployed v57 clients never update");
+assertIncludes(swSrc, "meteonexus-app-v59", "sw.js 1.17.16 follow-up: APP_CACHE v59 — the corrected shell needs a new cache key or deployed v58 clients never update");
 assertIncludes(html, "headingLinkedToMap = true;", "Aero compass links to the map's rendered heading in locked Drive Mode");
 assertIncludes(html, "if (headingLinkedToMap) {\n                        visualHeading = activeHeading;", "Aero does not add a second smoothing delay to the already rate-capped map heading");
 
@@ -1218,7 +1231,7 @@ assert(
   "1.16.7: all four GPS-accuracy class variants (ACQUIRING/HIGH/MED/LOW) + the markup base carry the chip shell — every writer agrees"
 );
 // Search: radius duality, distance column, icons.
-assertIncludes(html, 'id="geo-search-shell" class="relative col-span-5 order-first sm:order-none sm:col-span-1 flex items-center gap-1 w-full sm:w-auto"', "map search field is a single responsive pill, not a separate dark input and button");
+assertIncludes(html, 'id="geo-search-shell" class="relative col-span-6 order-first sm:order-none sm:col-span-1 flex items-center gap-1 min-w-0 sm:w-auto"', "map search field is a single responsive pill on its own full-width row (1.17.16: col-span-5 + sibling fuel button overflowed/clipped the card at 390px — consciously REVISED per §1.6)");
 assertIncludes(html, "dKm < 10 ? dKm.toFixed(1) : Math.round(dKm)} km</span>", "1.16.7: geo-search results carry distance-to-user (the primary discriminator between same-named places in a driving app)");
 assertIncludes(html, "hover:bg-surface-800 hover:text-white border-b border-surface-800", "1.16.7: search result rows gain a hover accent (bg-only before)");
 assertIncludes(html, 'fa-spinner fa-spin mr-2"></i>SEARCHING...', "1.16.7: SEARCHING state carries an icon + normalized ellipsis (was bare text — the only iconless busy state)");
@@ -1291,7 +1304,7 @@ assertIncludes(html, "if (state.tacticalMode > 0 && state.isMapLocked) window.ap
 assertIncludes(html, "const MAP_ROT_DEADBAND_DEG = 2.5;", "1.17.3: source-side COG deadband stops the map/arrow chasing GNSS noise");
 assertIncludes(html, "Math.abs(hDelta) <= MAP_ROT_DEADBAND_DEG", "1.17.3: sub-deadband COG fixes are ignored at the source");
 // 1.17.5: close fixed framing kept; the 1.17.4 automatic zoom-out is GONE.
-assertIncludes(html, "const DRIVE_ENTRY_ZOOM = 19;", "1.17.15: Drive Mode opens one level closer (no speed ladder)");
+assertIncludes(html, "const DRIVE_ENTRY_ZOOM = 18;", "1.17.16: Drive Mode entry restored to the 1.17.5 z18 contract (PR #1 z19 reverted — consciously REVISED per §1.6)");
 assertIncludes(html, "@media (orientation: portrait) {\n            #hud-map { width: 220%; height: 135%; top: -17.5%; left: -60%; }", "portrait Drive Mode overscans horizontally enough to keep rotated map corners covered");
 assertIncludes(html, "@media (orientation: landscape) {\n            #hud-map { width: 135%; height: 220%; top: -60%; left: -17.5%; }", "landscape Drive Mode overscans vertically enough to keep rotated map corners covered");
 assertIncludes(html, "const targetZoom = DRIVE_ENTRY_ZOOM;", "1.17.5: entry uses the close fixed zoom constant");
@@ -1368,7 +1381,7 @@ assertIncludes(html, "body.night .hud-card .text-gray-400 { color: #d1d5db; }", 
 assert(!/id="zoom-scale-chip"[^>]*aria-live/.test(html), "1.17.13: zoom chip is not a live region (it flooded SR users per pinch step)");
 assertIncludes(html, "}, 3500);", "1.17.5: chip hides after a bounded 3.5 s hold");
 // 1.17.6: true-color cartography — the road must stay the BRIGHTEST map feature.
-assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 19,", "1.17.15: closer Drive Mode framing uses native OSM tiles through z19 without switching providers");
+assertIncludes(html, "attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,", "1.17.16: basemap restored to native OSM tiles through z18 (PR #1 z19 reverted with DRIVE_ENTRY_ZOOM — consciously REVISED per §1.6)");
 assertIncludes(html, "body.night .leaflet-tile-pane { filter: brightness(0.7) saturate(0.85); }", "1.17.6: night only dims the map gently for glare — road-over-land order preserved");
 assert(!html.includes(".leaflet-tile-pane { filter: invert") && !html.includes(".leaflet-tile-pane{filter:invert"), "1.17.6: the invert(100%) tile-pane rule is gone (it made roads darker than the ground and distorted radar colors)");
 assert(!html.includes("basemaps.cartocdn.com"), "1.17.6: no keywalled CartoDB origin remains in shell, prefetcher, SW, or CSP");

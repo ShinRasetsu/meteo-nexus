@@ -77,6 +77,10 @@
         // an in-flight promise exists, second callers await it instead of
         // duplicating the network + render work (boot-race fix).
         let _fetchInFlight = null;
+        // 1.17.16: generation counter for keyed coalescing — a run superseded
+        // by a different-coordinate fetch drops its payload at the await
+        // boundaries instead of rendering/persisting stale coords last.
+        let _fetchSeq = 0;
 
         // Lazy-loaded fuel stations module
         let _fuelStationsModule = null;

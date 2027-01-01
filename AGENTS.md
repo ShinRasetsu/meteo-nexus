@@ -316,9 +316,9 @@ From HISTORY.md "How to bump version in a new session":
 - No new fetch/Worker/URL origin without a CSP meta entry - let audit:csp
   confirm, but manual review beats the scanner catching it last.
 
-## 11. Reference numbers (verified v1.17.15, 2026-12-11)
+## 11. Reference numbers (verified v1.17.16, 2027-01-01)
 
- - sanity.test.js - 684 substring assertions / 0 failing (incl. 4 negative-pair
+ - sanity.test.js - 721 substring assertions / 0 failing (incl. 4 negative-pair
   removals: sec-plot, altimeter+rel-angle, CRS/TAL, Regime/Spread/Brier+NO ROUTE;
   +9 from the 1.10.2 audit round, +5 from GPS-denial recovery, +4 from the
   1.10.3 headline-consensus overhaul, +2 from the 2026-09-25 corroboration gate
@@ -491,7 +491,22 @@ From HISTORY.md "How to bump version in a new session":
     +7 from the 1.17.14 three-lens verifier round (micro-motion set ×7 incl.
        spring buttons, legend/chip/ETA-bar/section entrances, distance dip and
        verdict glow; marker arrow scale contract; shared reduced-motion guard;
-       1 fuel-hours guard consciously REVISED per §1.6; APP_CACHE v52→v53)
+       1 fuel-hours guard consciously REVISED per §1.6; APP_CACHE v52→v53),
+    +24 net from the PR #1 GitHub round merged on top of 1.17.15 (map
+       zoom/recenter controls ×7, search-pill restyle pins, radar-toggle
+       aria ×3, SW exact-hostname allowlists ×2, fetch-coalescing +
+       radar-freshness + ensemble-finite guards, visual-loop reschedule +
+       Aero-heading pins, rotation-overscan pins ×2; guards consciously
+       REVISED per §1.6: DRIVE_ENTRY_ZOOM 18→19, maxNativeZoom 18→19,
+       search-input classes, APP_CACHE v54→v58),
+    +13 from 1.17.16 (ensureSmoothVisualsLoop helper + GPS/initMap/mode-entry/
+       re-lock re-arm pins ×6, map control panel pins ×3 (one vertical
+       button-group panel, flat ghost controls, vertical zoom group);
+       APP_CACHE v58→v59 ×2, search-placeholder contrast, search-shell
+       col-span-6 row and pass-1 dark-glass pins consciously REVISED
+       per §1.6; UI unification pins ×2 (global focus ring, pinned fuel
+       footer); fetch-sequencing pins ×2, sentinel-probe + z18-entry pins
+       consciously REVISED per §1.6)
  - tests/unit/ - 66 executable fixtures / 0 failing (worker kernel, fuel
    search funnel + Caltex id-table proven against live JSON, WGS84 distance
    arcs, fastDistance mirror parity + 10 skill-adaptation fixtures + 9
@@ -518,9 +533,9 @@ From HISTORY.md "How to bump version in a new session":
   (10 toggle cycles, post-GC heap <3 MB, DOM growth <80, no long task >100 ms).
   Golden PNGs: tests/pixel-baseline.spec.js-snapshots/ (8 files, regenerated
   deliberately with --update-snapshots). Axe pin EMPTY since 1.15.0.
- - index.html - ~12694 lines / ~900 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1156-12670 (~803 KB)
- - worker.js - 316 lines; sw.js - 528 lines; fuel-stations.js - ~430 lines (open-now engine added)
- - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 805369); scripts/build-app.mjs is the only writer of index.html
+ - index.html - ~12889 lines / ~898 KB (GENERATED from src/app/ + src/index.template.html — sec 13); inline module lines 1239-12836 (~797 KB)
+ - worker.js - 316 lines; sw.js - 551 lines; fuel-stations.js - ~430 lines (open-now engine added)
+ - src/app/ - 49 byte-exact fragments + manifest.json (expectedModuleBytes 799305); scripts/build-app.mjs is the only writer of index.html
 - ESLint - ecmaVersion 2022 (eslint.config.js:32,46); no-empty with
   allowEmptyCatch:false (eslint.config.js:19). Toolchain current as of 2026-12-06:
   eslint 10.16.0, globals 17.15.0, @eslint/js 10.0.1, @playwright/test 1.65.2
@@ -581,15 +596,15 @@ the `npx -y` convention (rule 2); revisit only if they publish a package.
 
 | opencode key | Launch (`npx -y <package>`) | Verified | Notes |
 |---|---|---|---|
-| `context7` | `@upstash/context7-mcp` | v4.1.1, handshake OK; re-proven live 2026-10-04 (Leaflet resolve + docs query) | Keyless (rate-limited); optional `--api-key`. Prefer over web search for library/API docs. |
+| `context7` | `@upstash/context7-mcp` | v4.1.1, handshake OK; re-proven live 2026-10-04 (Leaflet resolve + docs query); re-proven 2027-01-01 v4.9.22 after stale npx-cache clear (ERR_MODULE_NOT_FOUND cascade) | Keyless (rate-limited); optional `--api-key`. Prefer over web search for library/API docs. |
 | `w3c` | `@shuji-bonji/w3c-mcp` | v0.3.0, handshake OK; re-proven live 2026-10-04 (appmanifest spec) | Serves W3C's own `@webref` corpus (IDL/CSS/elements) - spec answers, not blog paraphrases. |
 | `lighthouse` | `@danielsogl/lighthouse-mcp` | v2.0.1, handshake OK | Runner stays Windows-blocked (`\\?\` EPERM, 2 reproductions); the chrome-devtools `lighthouse_audit` wrapper is the working compliance path (A11y 91 / BP 100 / SEO 91 at 1.14.0). |
 | `chrome-devtools` | `chrome-devtools-mcp@latest` | in config since 1.8.x; re-proven live 2026-10-04 | GPS emulation, sensors, Permissions-Policy, network + console, perf traces, Lighthouse wrapper. |
 | `openstreetmap` | `@cyanheads/openstreetmap-mcp-server` | v0.5.2, handshake OK | Overpass class proven live (fuel stations 413 m from the pin, 1.14.0); the 3 Nominatim-shaped tools fail their own output schema in v0.5.2 (`boundingbox` items declared `false`). v0.6.0 released 2026-10-03 - re-probe after the next restart (`npx -y` pulls latest). |
 | `tailwindcss` | `tailwindcss-mcp-server` | v0.1.1, handshake OK; real tool call proven (get_tailwind_colors → full blue palette, 10 shades) | Tailwind CSS Technique Reference: utility lookup by category/property, color palette, config guides, CSS→Tailwind conversion, component templates, docs search. Fills the Tailwind-specific gap Context7's general library docs don't cover. Keyless. |
-| `basecoat-ui` | `@intellmedia/basecoat-ui-mcp` | v1.8.0, handshake OK; real tool call proven (search_components → button/button-group/toggle) | Basecoat UI (shadcn/ui look without React): component templates (57 components), macro layout blocks, theming/dark-mode guidance, FSM recipes, static markup validation. Offline (no runtime network), stdio. Design reference for UI polish passes. |
+| `basecoat-ui` | `@intellmedia/basecoat-ui-mcp@1.8.0` | v1.8.0, handshake OK; real tool call proven (search_components → button/button-group/toggle). PINNED 2027-01-01: latest tarball crashes ENOENT on missing `dist/data/catalog/component-stacks.json` (handshake-proven); do not unpin until upstream ships the file | Basecoat UI (shadcn/ui look without React): component templates (57 components), macro layout blocks, theming/dark-mode guidance, FSM recipes, static markup validation. Offline (no runtime network), stdio. Design reference for UI polish passes. |
 | `playwright` | `@playwright/mcp` | pre-existing; 390x844 rig | Visual regression + runtime proofs (recenter drags, offline reloads). |
-| `github` | remote (`api.githubcopilot.com/mcp/`) | pre-existing; handshake protocol not re-proven | Dark until `GITHUB_TOKEN` is set as a user env var + opencode restarted. |
+| `github` | remote (`api.githubcopilot.com/mcp/`) | pre-existing; handshake protocol not re-proven | Dark until `GITHUB_TOKEN` is set as a user env var + opencode restarted. `enabled:false` in project + global config until then (2027-01-01: empty Bearer → HTTP 400 badly-formatted reds); flip both to true once the token exists. |
 
 Retired:
 

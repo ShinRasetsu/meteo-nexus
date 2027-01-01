@@ -123,6 +123,7 @@
                     if (effHeading !== null && !isNaN(effHeading)) window.__METEO_CORE_STATE.gnssHeading = effHeading;
                     triggerRenderPipeline();
                     state.autoCoords = { lat, lon };
+                    ensureSmoothVisualsLoop(); // 1.17.16: revive a loop stopped by an exit (stationary pre-exit)
 
                     if (!state.mapObj) {
                         initMap(lat, lon);
@@ -420,11 +421,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 state.gpsWatchId = null;
             } else if (document.visibilityState === 'visible') {
                 if (!state.gpsWatchId) startBackgroundTracking();
-                if (state.mapObj && !state._smoothLoopActive) {
-                    lastVisualFrameTime = performance.now();
-                    state._smoothLoopActive = true;
-                    requestAnimationFrame(smoothVisualsLoop);
-                }
+                ensureSmoothVisualsLoop(); // 1.17.16: single re-arm entry (was an inline duplicate)
             }
         });
         document.addEventListener('pagehide', () => {
@@ -469,12 +466,13 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
             clearRecenter();
             if (state.tacticalMode > 0 && state.autoCoords) {
                 state.isMapLocked = true;
+                ensureSmoothVisualsLoop(); // 1.17.16: a re-lock is live-work-again, like mode entry
                 // 1.17.7: restore the Drive Mode button on a silent re-lock.
                 // dragstart swaps it to the grey crosshairs; without this the
                 // button lied about being unlocked after every auto-relock
                 // (pre-existing, masked by the old chip's feedback).
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
-                updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
+                updateClass(DOM.tacticalBtn, `tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono`);
                 DOM.tacticalBtn.setAttribute('aria-pressed', 'true');
                 DOM.tacticalBtn.setAttribute('aria-label', 'Drive Mode active. Switch to Map Mode');
                 const seedRot = (state.mapObj.getZoom() < DRIVE_NORTH_Z || state.visual.heading === null)
@@ -532,23 +530,27 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
         // it contradicted the documented free-zoom Drive Mode contract
         // (1.12.0): at speed the target fell to z16, so the map zoomed OUT on
         // its own, and a manual overview was overridden after 5 s. Drive Mode
-        // now opens one level closer (z19) and NEVER changes zoom by itself —
-        // only the driver's gesture or a genuine navigation start moves it.
-        const DRIVE_ENTRY_ZOOM = 19;
+        // now opens at the close fixed framing (z18) and NEVER changes zoom
+        // by itself — only the driver's gesture or a genuine navigation
+        // start moves it. (PR #1's z19 reverted 1.17.16: ~4x tile fetches
+        // vs z18 against the 50MB SW budget; street-level framing lost
+        // navigation context in screenshot review.)
+        const DRIVE_ENTRY_ZOOM = 18;
 
         window.applyTacticalMode = function() {
             if (!state.mapObj) return;
+            ensureSmoothVisualsLoop(); // 1.17.16: mode entry wakes a loop stopped by an exit
             if (state.tacticalMode > 0) {
                 state.isMapLocked = true;
                 if (state.scaleCtrl) state.scaleCtrl.addTo(state.mapObj);
                 // DRIVE MODE — heading-up, GPS-locked, free pinch zoom.
-                // 1.17.15: one close, fixed entry framing (z19). No speed
+                // 1.17.5 contract restored 1.17.16: one close, fixed entry framing (z18). No speed
                 // ladder, no timed auto-return — zoom is the driver's. The
                 // DRIVE_NORTH_Z threshold still eases rotation to north-up if
                 // the driver zooms well out.
                 const targetZoom = DRIVE_ENTRY_ZOOM;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-car-side text-lg md:text-xl"></i>`);
-                updateClass(DOM.tacticalBtn, `bg-surface-800 border-4 border-brand-teal text-brand-teal w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(20,184,166,0.3)] transition-all font-mono`);
+                updateClass(DOM.tacticalBtn, `tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono`);
                 // 1.17.13 (a11y sweep): expose mode state + the action's name.
                 DOM.tacticalBtn.setAttribute('aria-pressed', 'true');
                 DOM.tacticalBtn.setAttribute('aria-label', 'Drive Mode active. Switch to Map Mode');
@@ -591,7 +593,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
                 // 0deg until the next 0.1-degree heading change.
                 state.lastCssHeading = null;
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-map text-lg md:text-xl"></i>`);
-                updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-brand-purple text-brand-purple w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-all font-mono");
+                updateClass(DOM.tacticalBtn, "tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono");
                 DOM.tacticalBtn.setAttribute('aria-pressed', 'false');
                 DOM.tacticalBtn.setAttribute('aria-label', 'Map Mode active. Switch to Drive Mode');
                 if (state.currentRouteCoords && state.currentRouteCoords.length > 0) {
@@ -618,6 +620,7 @@ state.routeNodesCursor = state.routeNodesCursor || 0;
             // the animation on for every realistic gesture.
             state.mapObj = L.map('hud-map', { zoomControl: false, scrollWheelZoom: false, touchZoom: false, zoomAnimationThreshold: 6 }).setView([lat, lon], 14);
             state.lastSetViewLat = lat; state.lastSetViewLon = lon; state._lastSetViewTS = performance.now();
+            ensureSmoothVisualsLoop(); // 1.17.16: cold-boot arming point — the boot-queued loop died on its no-map exit before initMap existed
             const zoomBy = (delta) => {
                 const map = state.mapObj;
                 if (!map) return;
@@ -874,7 +877,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
             // its tiles answered "API KEY REQUIRED" (probe doctrine — caught
             // before ship). OSM standard stays: keyless, honest, legible.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 19,
+                attribution: '© OSM', maxZoom: 22, maxNativeZoom: 18,
                 // 1.17.9: detectRetina OFF. Measured 30 tile requests for two
                 // wheel steps at DPR 3 — Leaflet's retina mode requests zoom+1
                 // tiles (4× the fetches) for crispness the driver cannot use at
@@ -946,7 +949,7 @@ state.mapObj.getContainer().addEventListener('pointercancel', _pinchEnd);
                     state._panRotateHookInstalled = true;
                 }
                 updateHTML(DOM.tacticalBtn, `<i class="fa-solid fa-location-crosshairs text-xl md:text-2xl opacity-70 hover:opacity-100 transition-opacity"></i>`);
-                updateClass(DOM.tacticalBtn, "bg-surface-800 border-4 border-surface-600 text-gray-400 w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center transition-all font-mono");
+                updateClass(DOM.tacticalBtn, "tap-48 map-ctl-btn w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center font-mono");
                 DOM.tacticalBtn.setAttribute('aria-pressed', 'false');
                 DOM.tacticalBtn.setAttribute('aria-label', 'Map unlocked. Re-lock to Drive Mode');
             });
